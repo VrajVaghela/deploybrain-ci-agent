@@ -2,7 +2,7 @@
 
 DeployBrain helps a maintainer decide what to do when a GitHub Actions build fails just before a winter blanket pickup. The goal is to trace the failure to the exact commit, show a small evidence-backed fix when possible, and hand the incident to a person when the evidence or review time runs out.
 
-**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline. Synthetic replies also exercise the [Bedrock Converse adapter](#offline-bedrock-converse). The result is a review preview or a handoff. Team integration and live services remain pending.
+**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline. Synthetic fixtures exercise the [Bedrock Converse adapter](#offline-bedrock-converse) and [draft recovery](#offline-publication-simulation). The investigation returns a review preview or a handoff. Live publication is disabled. Team integration and live services remain pending.
 
 ## Start here
 
@@ -44,6 +44,26 @@ The worker calls [`investigate(input, ports)`](src/deploybrain/agent/loop.py) in
 Only the worker advances state. Map `preview_only` to `preview_ready` and other reasons to `needs_review`. Render the returned [Validation](src/deploybrain/contracts.py) as escaped text. It includes all nine ordered results. The event sink receives safe summaries for attempted checks while authority holds. A refusal withholds the diff, counts and digest. A preview supplies the local diff, line counts and SHA-256 of the replacement bytes. CI remains unknown. A maintainer still needs to run unchanged checks for 11/12, 12/12, 13/12 and 1/0.
 
 The shared types, event sink and proposed read boundary await producer and consumer review. See [contributions and test evidence](CONTRIBUTIONS.md).
+
+### Offline publication simulation
+
+Run `python -m pytest -q tests/publication`. Only the [test doubles](tests/publication/doubles.py) implement the writer, repository observations and intent store. The harness uses a synthetic ML route, invented approvals, the C4 Converse double and a simulated clock. No service client, live profile, credentials or configuration are needed. No candidate code runs.
+
+In a fresh test session call [`simulate`](src/deploybrain/publication/simulation.py) directly on the executor's candidate and ports. It consumes the proposal through Gate A and returns the original `Validation` plus a separate synthetic `Outcome`. Calling `validate` first ends the session. A stored preview cannot enter the simulation. [Gate B](src/deploybrain/publication/gate.py) checks the ordered results, digest, scoped target, ML route, provider and explicit trial conditions. Missing approvals, rules, replay, preview, a live profile or a refusal never construct a writer.
+
+1. Reserve the repository ID, base branch and failing SHA once across attempts. Preserve the intent after any interruption. Check the current failed attempt, base, conflicting refs and PRs in every state, kill switch, lease and time before each effect. The simulation keeps the original investigation time limit as well as the job deadline and review cutoff.
+2. Prepare one blob, tree and single-parent commit. Check the complete comparison against the original tree, path, mode and both blobs. Create a new ref only, verify its head and request a draft from a fixed template. Read back the exact repository, PR number when known, open draft state, head, base and candidate digest.
+3. After interruption use [`reconcile(intent, reader, clock)`](src/deploybrain/publication/recovery.py) with the stored intent. It permits one read with an independent 60-second budget and cannot issue writes. Keep observed identifiers for manual inspection. A null reason means the simulation verified its fixture. A warning can accompany a recovered observation if authority expired in flight. CI remains unknown.
+
+| Synthetic observation | Worker handoff |
+|---|---|
+| `preview_only` or `policy_rejected` | Show the safe preview or the first failed check. No writer. |
+| `duplicate_publication` | Inspect the existing intent or conflicting artifacts. Never retry the mutation. |
+| `stale_base`, `stale_attempt`, `session_lost` or `review_closed` | Stop new effects. Surface any observed branch or draft and the reason. Use the coordinator fallback at cutoff. |
+| `publication_unknown` | Inspect the exact ref and all matching PRs manually, including closed ones. Preserve orphan evidence. |
+| Verified synthetic draft | Label as simulated. Show CI unknown. No actual draft or repair claim. |
+
+A and D still need to review the [ports](src/deploybrain/publication/ports.py), enforce I/O deadlines, supply authoritative observations and persist fenced transitions, intent history and verification under worker ownership. The test ledger uses a process-local lock. Live publication also requires separate authorization, signed input, archive verification, qualified ML and Bedrock, an isolated secret-free installation, reviewed triggers and grants, draft support and durable recovery. Independent checks must run against the candidate commit before claiming a repair.
 
 ### Pinned evidence handoff
 
