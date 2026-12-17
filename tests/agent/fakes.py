@@ -63,8 +63,11 @@ class FakeGuard:
     active = True
     charged = 0
 
+    def __init__(self, scope=SCOPE):
+        self.scope = scope
+
     def owns(self, scope):
-        return self.active and scope == SCOPE
+        return self.active and scope == self.scope
 
     def reserve(self, scope, cap):
         if not self.owns(scope) or self.charged >= cap:

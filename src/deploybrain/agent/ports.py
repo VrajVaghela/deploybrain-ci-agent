@@ -174,7 +174,7 @@ class Usage:
 class Events(Protocol):
     def emit_step(
         self, incident_id: str, session_id: str, kind: str, tool: str | None,
-        summary: str, evidence_ids: tuple[str, ...], duration_ms: int, usage: Usage,
+        summary: str, evidence_ids: tuple[str, ...], duration_ms: int | None, usage: Usage | None,
     ) -> None:
         """Append under the active lease or raise."""
         ...
