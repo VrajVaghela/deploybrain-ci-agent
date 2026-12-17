@@ -159,6 +159,10 @@ class TransientError(Exception):
     """Transport failed before a response was received."""
 
 
+class BudgetExhausted(Exception):
+    """The provider cannot stay within the authorized token, time or spend limit."""
+
+
 class Provider(Protocol):
     def request(self, scope: Scope, ordinal: int, prompt: Prompt) -> Response:
         """One attempt, no hidden retries. Use seconds_left as the timeout."""
