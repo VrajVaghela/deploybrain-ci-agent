@@ -140,6 +140,7 @@ def test_lost_event_sink_stops_and_discards_private_receipts():
     ({"blob_id": ""}, "tool_denied"),
     ({"blob_id": "f" * 40}, "identity_mismatch"),
     ({"mode": "100755"}, "tool_denied"),
+    ({"tree_sha": "main"}, "tool_denied"),
     ({"text": "shortened but printable\n"}, "identity_mismatch"),
     ({"text": "x" * 8193}, "tool_denied"),
     ({"text": "\x1b[31msecret"}, "tool_denied"),

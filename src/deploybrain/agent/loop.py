@@ -124,7 +124,7 @@ class _Investigation:
             self.session.diff = receipt
             self.evidence += ("E2",)
         else:
-            if receipt.mode != "100644":
+            if receipt.mode != "100644" or not is_sha(receipt.tree_sha):
                 raise Stop("tool_denied")
             if git_blob_id(receipt.text.encode("utf-8")) != receipt.blob_id:
                 raise Stop("identity_mismatch")

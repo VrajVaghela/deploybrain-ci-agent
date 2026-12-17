@@ -84,8 +84,8 @@ def test_t23_unread_challenge_and_grounded_control(reads):
             f"--- a/{PATH}\n+++ b/{PATH}\n@@ -7,2 +7,2 @@\n         return False\n"
             "-    return requested < available\n+    return requested <= available\n"
         )
-        assert len(before) == 14 and len(objects.calls) == 18
-        assert [kind for kind, _, _ in objects.calls[14:]] == ["commit", "tree", "tree", "tree"]
+        assert len(before) == 14 and len(objects.calls) == 17
+        assert [kind for kind, _, _ in objects.calls[14:]] == ["tree"] * 3
 
 
 @pytest.mark.parametrize("reason", ["low_confidence", "review_closed"])
@@ -151,7 +151,7 @@ def test_v3_rechecks_existing_tree_without_rereading_source(fault):
     entry, = objects.objects[DISPATCH].entries
     objects.alter(DISPATCH, entries=(replace(entry, **fault),))
     refused(review(ports, candidate), 3)
-    assert len(objects.calls) == 18 and objects.calls[-1][0] == "tree"
+    assert len(objects.calls) == 17 and objects.calls[-1][0] == "tree"
 
 
 @pytest.mark.parametrize("proof,gate", [("file", 3), ("diff", 4)])
@@ -165,8 +165,9 @@ def test_receipts_from_another_investigation_cannot_be_substituted(proof, gate):
 
 def test_missing_diff_is_not_backfilled():
     ports, candidate = propose(reads=(READ_FILE,))
+    ports.source.transport.calls.clear()
     refused(review(ports, candidate), 4)
-    assert [kind for kind, _, _ in ports.source.transport.calls].count("blob") == 1
+    assert [kind for kind, _, _ in ports.source.transport.calls] == ["tree"] * 3
     assert len(ports.provider.requests) == 2
 
 
@@ -235,7 +236,7 @@ def test_authority_is_never_renewed_for_validation(fault, during):
     reasons = {"cutoff": "review_closed", "lease": "session_lost", "timeout": "budget_exhausted"}
     refused(result, 9 if during else 1, reasons[fault])
     assert len(ports.events.steps) == events + (8 if during else 0)
-    assert len(ports.source.transport.calls) == (18 if during else 14)
+    assert len(ports.source.transport.calls) == (17 if during else 14)
 
 
 def test_event_sink_failure_halts_checks_before_tree_lookup():

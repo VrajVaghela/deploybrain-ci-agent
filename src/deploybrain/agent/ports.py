@@ -40,6 +40,7 @@ class File:
     blob_id: str
     mode: str
     text: str = field(repr=False)
+    tree_sha: str
 
     @property
     def digest(self) -> str:

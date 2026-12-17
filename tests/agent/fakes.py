@@ -80,7 +80,7 @@ class FakeSource:
     def __init__(self):
         self.reads = []
         self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH, REPLACEMENT)
-        self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE)
+        self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE, "1" * 40)
 
     def read_diff(self, scope, remaining):
         self.reads.append(("diff", scope, remaining()))

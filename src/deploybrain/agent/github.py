@@ -121,11 +121,10 @@ class GitHubSource:
             raise IdentityMismatch
         return head
 
-    def _resolve(self, commit: Commit, remaining: Remaining) -> Entry:
-        tree_sha = commit.tree_sha
-        components = commit.scope.allowed_path.split("/")
+    def _resolve(self, scope: Scope, tree_sha: str, remaining: Remaining) -> Entry:
+        components = scope.allowed_path.split("/")
         for index, name in enumerate(components):
-            tree = self._get(commit.scope, "tree", tree_sha, remaining)
+            tree = self._get(scope, "tree", tree_sha, remaining)
             # Exact, unique component. Never dereference links or follow URLs.
             entry, = (item for item in tree.entries if item.name == name)
             if not is_sha(entry.sha):
@@ -149,11 +148,14 @@ class GitHubSource:
         return self._text(blob.content.decode("utf-8"))
 
     def read_file(self, scope: Scope, remaining: Remaining) -> File:
-        entry = self._resolve(self._head(scope, remaining), remaining)
-        return File(scope, entry.sha, entry.mode, self._content(scope, entry, remaining))
+        root = self._head(scope, remaining).tree_sha
+        entry = self._resolve(scope, root, remaining)
+        return File(scope, entry.sha, entry.mode, self._content(scope, entry, remaining), root)
 
     def confirm_file(self, receipt: File, remaining: Remaining) -> bool:
-        entry = self._resolve(self._head(receipt.scope, remaining), remaining)
+        # A commit response can include patch data. Start at the root tree
+        # already pinned by E3 so the recheck never retrieves a missing diff.
+        entry = self._resolve(receipt.scope, receipt.tree_sha, remaining)
         verify_blob(entry, receipt.text.encode("utf-8"))
         return (entry.sha, entry.mode) == (receipt.blob_id, receipt.mode)
 
@@ -163,14 +165,14 @@ class GitHubSource:
         if change.path != scope.allowed_path or change.status != "modified" or not change.patch:
             raise ValueError
         patch = self._text(change.patch)
-        target = self._resolve(head, remaining)
+        target = self._resolve(scope, head.tree_sha, remaining)
         if change.blob_id != target.sha:
             raise IdentityMismatch
 
         # Only read_file fetches the head blob and can establish E3. Prove
         # completeness independently by reconstructing its ID from the parent.
         parent = self._get(scope, "commit", head.parents[0], remaining)
-        base = self._resolve(parent, remaining)
+        base = self._resolve(scope, parent.tree_sha, remaining)
         if base.sha == target.sha:
             raise ValueError
         original = self._content(scope, base, remaining)

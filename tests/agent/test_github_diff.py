@@ -48,7 +48,8 @@ def test_confirm_existing_receipt_rechecks_only_the_pinned_tree():
         investigate(INPUT, ports)
         objects.calls.clear()
         assert ports.source.confirm_file(session.file, session.pending.remaining)
-        assert [oid for _, oid, _ in objects.calls] == [HEAD, ROOT, SRC, DISPATCH]
+        assert session.file.tree_sha == ROOT
+        assert [oid for _, oid, _ in objects.calls] == [ROOT, SRC, DISPATCH]
         assert session.diff is None
 
 
