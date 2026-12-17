@@ -3,7 +3,9 @@
 from deploybrain.contracts import Candidate, Handoff, InvestigationInput
 
 from .authority import Authority, check_input, check_route, is_sha, safe_text
-from .ports import Diff, Exchange, File, Ports, Prompt, Response, TransientError, Usage
+from .ports import (
+    Diff, Exchange, File, IdentityMismatch, Ports, Prompt, Response, TransientError, Usage,
+)
 from .protocol import Call, Reply, Stop, parse_reply
 
 
@@ -93,11 +95,14 @@ class _Investigation:
         raise Stop("budget_exhausted")
 
     def read(self, call: Call) -> None:
-        timeout = self.authority.remaining()
+        self.authority.remaining()
         diff = call.name == "read_diff"
         reader = self.ports.source.read_diff if diff else self.ports.source.read_file
         try:
-            receipt = reader(self.scope, timeout)
+            receipt = reader(self.scope, self.authority.remaining)
+        except IdentityMismatch:
+            self.authority.remaining()
+            raise Stop("identity_mismatch") from None
         except Exception:
             self.authority.remaining()
             raise Stop("tool_denied") from None

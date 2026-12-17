@@ -11,7 +11,13 @@ from .protocol import Stop, bounded_text
 
 
 def is_sha(value: str) -> bool:
-    return isinstance(value, str) and bool(re.fullmatch("[0-9a-f]{40}", value))
+    return isinstance(value, str) and value != "0" * 40 and bool(re.fullmatch("[0-9a-f]{40}", value))
+
+
+def allowed_source_path(path: str) -> bool:
+    return isinstance(path, str) and len(path) <= 255 and bool(
+        re.fullmatch(r"src/(?:[A-Za-z0-9_-]+/){0,6}[A-Za-z0-9_-]+\.py", path)
+    )
 
 
 def safe_text(text: str) -> bool:
@@ -39,7 +45,7 @@ def check_input(data: InvestigationInput, scope: Scope) -> None:
         or not safe_text(log.text)
     ):
         raise Stop("identity_mismatch")
-    if not re.fullmatch(r"src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.py", data.allowed_path):
+    if not allowed_source_path(data.allowed_path):
         raise Stop("tool_denied")
 
 

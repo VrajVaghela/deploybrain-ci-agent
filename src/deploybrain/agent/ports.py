@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
-from typing import Protocol
+from typing import Callable, Protocol
 
 from deploybrain.contracts import AttemptKey
 
@@ -73,14 +73,21 @@ class Guard(Protocol):
         ...
 
 
-class Source(Protocol):
-    """Only return complete, safe, scoped reads. Raise on partial or unsafe data."""
+Remaining = Callable[[], float]
 
-    def read_diff(self, scope: Scope, timeout: float) -> Diff:
+
+class IdentityMismatch(Exception):
+    """A read returned evidence outside the requested binding."""
+
+
+class Source(Protocol):
+    """Call remaining() before each effect. Raise on partial or unsafe data."""
+
+    def read_diff(self, scope: Scope, remaining: Remaining) -> Diff:
         """One relevant single-parent patch at head_sha."""
         ...
 
-    def read_file(self, scope: Scope, timeout: float) -> File:
+    def read_file(self, scope: Scope, remaining: Remaining) -> File:
         """The full regular 100644 blob at head_sha and allowed_path."""
         ...
 

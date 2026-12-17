@@ -102,8 +102,8 @@ def test_lease_lost_during_reservation_or_provider_call():
 
 
 def test_expired_read_cannot_issue_evidence():
-    def late_file(scope, timeout):
-        ports.clock.elapsed += timeout
+    def late_file(scope, remaining):
+        ports.clock.elapsed += remaining()
         return ports.source.file
 
     ports = scripted(READ_FILE, PROPOSE)
@@ -156,7 +156,7 @@ def test_untrusted_usage_is_not_copied_into_events():
 
 
 def test_read_failure_preserves_usage_without_recording_untrusted_text():
-    def fail(scope, timeout):
+    def fail(scope, remaining):
         raise OSError("private")
 
     ports = scripted(replace(READ_FILE, input_tokens=128), PROPOSE)

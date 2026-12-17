@@ -77,12 +77,12 @@ class FakeSource:
         self.diff = Diff(SCOPE, "b" * 40, PATCH)
         self.file = File(SCOPE, "c" * 40, SOURCE)
 
-    def read_diff(self, scope, timeout):
-        self.reads.append(("diff", scope, timeout))
+    def read_diff(self, scope, remaining):
+        self.reads.append(("diff", scope, remaining()))
         return self.diff
 
-    def read_file(self, scope, timeout):
-        self.reads.append(("file", scope, timeout))
+    def read_file(self, scope, remaining):
+        self.reads.append(("file", scope, remaining()))
         return self.file
 
 

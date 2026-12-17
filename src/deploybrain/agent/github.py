@@ -1,0 +1,134 @@
+"""Pinned Git objects. Track A supplies the scoped transport and sensitivity check."""
+
+import re
+from dataclasses import dataclass, field
+from hashlib import sha1
+from typing import Callable, Literal, Protocol
+
+from .authority import allowed_source_path, is_sha, safe_text
+from .ports import File, IdentityMismatch, Remaining, Scope
+from .protocol import MAX_BYTES
+
+
+@dataclass(frozen=True)
+class GitObject:
+    scope: Scope
+    sha: str
+    complete: bool  # All pages, untruncated and unredacted.
+
+
+@dataclass(frozen=True)
+class Commit(GitObject):
+    tree_sha: str
+
+
+@dataclass(frozen=True)
+class Entry:
+    name: str
+    kind: str
+    mode: str
+    sha: str
+    size: int | None = None
+
+
+@dataclass(frozen=True)
+class Tree(GitObject):
+    entries: tuple[Entry, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Blob(GitObject):
+    size: int
+    content: bytes = field(repr=False)
+
+
+class ReadTransport(Protocol):
+    """Proposed A boundary. Pin installation and repository to scope at creation.
+
+    One bounded read by full object ID. Return normalized commit metadata,
+    a nonrecursive tree or strictly decoded blob bytes. No implicit retries.
+    """
+
+    scope: Scope
+
+    def get(
+        self, kind: Literal["commit", "tree", "blob"], sha: str, timeout: float
+    ) -> Commit | Tree | Blob: ...
+
+
+# Reject common credential and masking markers even on synthetic input.
+# A's configured check must also approve the exact text, without sanitizing it.
+_SENSITIVE = re.compile(
+    r"-----BEGIN .*PRIVATE KEY|github_pat_|gh[pousr]_|(?:AKIA|ASIA)[A-Z0-9]{16}"
+    r"|authorization\s*:|bearer\s+|[?&](?:x-amz-|signature=|token=)"
+    r"|(?:password|secret|token|api[_-]?key)[\x22']?\s*[:=]"
+    r"|redacted|\*{3,}",
+    re.IGNORECASE,
+)
+
+
+def verify_blob(entry: Entry, content: bytes) -> None:
+    if type(content) is not bytes or len(content) != entry.size:
+        raise ValueError
+    header = f"blob {len(content)}\0".encode("ascii")
+    if sha1(header + content, usedforsecurity=False).hexdigest() != entry.sha:
+        raise IdentityMismatch
+
+
+class GitHubSource:
+    def __init__(self, transport: ReadTransport, safe_to_share: Callable[[str], bool]):
+        self.transport = transport
+        self.safe_to_share = safe_to_share
+
+    def _text(self, text: str) -> str:
+        if not safe_text(text) or _SENSITIVE.search(text) or self.safe_to_share(text) is not True:
+            raise ValueError
+        return text
+
+    def _get(self, scope: Scope, kind, sha: str, remaining: Remaining):
+        if self.transport.scope != scope or not is_sha(sha):
+            raise IdentityMismatch
+        obj = self.transport.get(kind, sha, remaining())
+        remaining()
+        expected = {"commit": Commit, "tree": Tree, "blob": Blob}[kind]
+        if not isinstance(obj, expected) or obj.scope != scope or obj.sha != sha:
+            raise IdentityMismatch
+        if obj.complete is not True:
+            raise ValueError
+        return obj
+
+    def _head(self, scope: Scope, remaining: Remaining) -> Commit:
+        if not allowed_source_path(scope.allowed_path):
+            raise ValueError
+        return self._get(scope, "commit", scope.head_sha, remaining)
+
+    def _resolve(self, commit: Commit, remaining: Remaining) -> Entry:
+        tree_sha = commit.tree_sha
+        components = commit.scope.allowed_path.split("/")
+        for index, name in enumerate(components):
+            tree = self._get(commit.scope, "tree", tree_sha, remaining)
+            # Exact, unique component. Never dereference links or follow URLs.
+            entry, = (item for item in tree.entries if item.name == name)
+            if not is_sha(entry.sha):
+                raise IdentityMismatch
+            if index == len(components) - 1:
+                if (entry.kind, entry.mode) != ("blob", "100644"):
+                    raise ValueError
+                if type(entry.size) is not int or not 0 < entry.size <= MAX_BYTES:
+                    raise ValueError
+                return entry
+            if (entry.kind, entry.mode) != ("tree", "040000"):
+                raise ValueError
+            tree_sha = entry.sha
+        raise ValueError
+
+    def _content(self, scope: Scope, entry: Entry, remaining: Remaining) -> str:
+        blob = self._get(scope, "blob", entry.sha, remaining)
+        if type(blob.size) is not int or blob.size != entry.size:
+            raise ValueError
+        verify_blob(entry, blob.content)
+        return self._text(blob.content.decode("utf-8"))
+
+    def read_file(self, scope: Scope, remaining: Remaining) -> File:
+        entry = self._resolve(self._head(scope, remaining), remaining)
+        return File(scope, entry.sha, self._content(scope, entry, remaining))
