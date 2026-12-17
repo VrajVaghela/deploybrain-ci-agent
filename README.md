@@ -2,7 +2,7 @@
 
 DeployBrain helps a maintainer decide what to do when a GitHub Actions build fails just before a winter blanket pickup. The goal is to trace the failure to the exact commit, show a small evidence-backed fix when possible, and hand the incident to a person when the evidence or review time runs out.
 
-**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline with scripted inputs. The result is a review preview or a handoff. Team integration and live services remain pending.
+**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline. Synthetic replies also exercise the [Bedrock Converse adapter](#offline-bedrock-converse). The result is a review preview or a handoff. Team integration and live services remain pending.
 
 ## Start here
 
@@ -20,6 +20,18 @@ From the repository root with Python 3.12 and pytest installed, run `python -m p
 | ML fixture at 0.74 with a 0.75 threshold | 0 | 0 | `low_confidence` |
 
 Requests count scripted provider calls. Reads count successful investigation tools. Both eligible cases submit the same replacement once. Each starts a fresh [session](src/deploybrain/agent/ports.py).
+
+### Offline Bedrock Converse
+
+Run `python -m pytest -q tests/agent/test_bedrock_review.py` for the same cases through the [Converse adapter](src/deploybrain/agent/bedrock.py), pinned object reader and validator. The [client double](tests/agent/bedrock_fakes.py) returns invented responses and usage. The tests need no AWS SDK, credentials or network. For an optional [SDK shape check](tests/agent/check_converse_shapes.py) with Botocore already cached by uv, run `uv run --offline --no-project --with botocore==1.42.97 python -I tests/agent/check_converse_shapes.py`. It reads the bundled service definition without creating an AWS client.
+
+The worker supplies a fresh provider for each session with the same scope, clock, lease guard and sensitivity check. The [message translator](src/deploybrain/agent/converse.py) builds the three [Converse tool schemas](https://docs.aws.amazon.com/boto3/latest/reference/services/bedrock-runtime/client/converse.html) from C1 and pairs each accepted read with its original tool ID. Only approved evidence enters history. Assistant prose, SDK metadata and raw errors stay out of events. The first proposal ends inference. Validation still requires the original session receipts.
+
+- Supply an explicit target and region, a local input token upper bound for the entire request and a client factory for the remaining seconds. Require [one SDK attempt](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/retries.html) and positive connect and read timeouts whose sum fits the window. Only a transport explicitly signaling a pre-result `TransientError` can use C1's single charged retry within six requests. The worker drops late results.
+- Allocate a [meter](src/deploybrain/agent/meter.py) from the remaining incident and daily allowances. Supply dated uncached rates in billionths of a US dollar per token. Reserve up to 12,000 input and 3,000 output tokens per call within 48,000 input and 6,000 output per incident. Missing or unsupported usage keeps the full reservation and leaves estimated cost unknown. A local denial can consume a guard ordinal before dispatch. Count actual attempts from `meter.measurements`, which also includes late responses.
+- An outage, timeout or service denial produces `provider_unavailable`. Local limit failures produce `budget_exhausted`. Malformed or truncated tool output produces `tool_denied`. A clean end without a proposal produces `no_proposal`. Only a proposal enters candidate review, where an unread target produces `policy_rejected`.
+
+There is no live profile or default client. The local meter covers one worker. Live qualification still requires separate authorization, approved account settings, model and region, privacy review, a verified token counter and prices, durable budget reservations and an enforceable end-to-end I/O deadline. Synthetic results establish no model quality, latency or AWS charges.
 
 ### Candidate review
 
