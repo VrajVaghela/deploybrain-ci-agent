@@ -1,5 +1,6 @@
 """Gate A. Consume one executor-issued proposal, releasing only a safe preview."""
 
+from collections.abc import Callable
 from hashlib import sha256
 
 from deploybrain.agent.authority import allowed_source_path, check_input, git_blob_id
@@ -22,6 +23,14 @@ _STOPS = {
     "session_lost": "Investigation ownership was lost. Request a fresh review.",
     "review_closed": "The review window has closed. Use the coordinator fallback.",
     "budget_exhausted": "The investigation deadline passed. Review the source manually.",
+}
+
+_UNVERIFIED = {
+    "V3": "The original file could not be verified against the pinned tree.",
+    "V4": "The triggering change could not be verified at the failing commit.",
+    "V5": "The safety check could not clear both files for review.",
+    "V8": "The allocation comparison could not be verified safely.",
+    "V9": "The evidence and preview could not be cleared for display.",
 }
 
 
@@ -47,7 +56,7 @@ class _Review:
             raise _Refusal("A fresh proposal from this investigation is required.", "session_lost")
         check_input(pending.data, self.scope)
         pending.remaining()
-        self.evidence = pending.data.log.evidence_ids
+        self.evidence = pending.candidate.evidence_ids
 
     def path(self):
         if (
@@ -67,7 +76,7 @@ class _Review:
             or git_blob_id(file.text.encode("utf-8")) != file.blob_id
             or self.ports.source.confirm_file(file, self.pending.remaining) is not True
         ):
-            raise _Refusal("The original file could not be verified against the pinned tree.")
+            raise _Refusal(_UNVERIFIED["V3"])
 
     def diff(self):
         diff = self.pending.diff
@@ -116,16 +125,35 @@ class _Review:
             raise _Refusal("The failing commit is no longer the confirmed base.", "stale_base")
         self.pending.remaining()
 
-    def emit(self, check: Check):
-        self.pending.remaining()
+    def evaluate(self, code: str, gate: Callable[[], None], summary: str) -> tuple[Check, str | None]:
+        reason = None
         try:
+            gate()
+            check = Check(code, "pass", summary)
+        except _Refusal as refusal:
+            reason = refusal.reason
+            check = Check(code, "fail", refusal.summary)
+        except Stop:
+            raise
+        except Exception:
+            reason = "policy_rejected"
+            message = _UNVERIFIED.get(code, "The required proof could not be verified safely.")
+            check = Check(code, "fail", message)
+
+        if reason == "session_lost":
+            return check, reason
+        try:
+            self.pending.remaining()
             self.ports.events.emit_step(
                 self.scope.incident_id, self.scope.session_id, "check_result", None,
                 f"{check.code} {check.result} · {check.summary}", self.evidence, None, None,
             )
+            self.pending.remaining()
+        except Stop:
+            raise
         except Exception:
             raise Stop("session_lost") from None
-        self.pending.remaining()
+        return check, reason
 
     def run(self) -> Validation:
         gates = (
@@ -147,31 +175,17 @@ class _Review:
                 checks.append(Check(code, "skipped", "An earlier check failed."))
                 continue
             try:
-                try:
-                    gate()
-                    check = Check(code, "pass", summary)
-                except _Refusal as refusal:
-                    reason = refusal.reason
-                    check = Check(code, "fail", refusal.summary)
-                except Stop:
-                    raise
-                except Exception:
-                    reason = "policy_rejected"
-                    check = Check(code, "fail", "The required proof could not be verified safely.")
-                if index == 1 and not reason:
-                    self.evidence = self.candidate.evidence_ids
-                if reason != "session_lost":
-                    self.emit(check)
-            except Exception as error:
-                reason = str(error) if isinstance(error, Stop) and str(error) in _STOPS else "session_lost"
+                check, reason = self.evaluate(code, gate, summary)
+            except Stop as error:
+                reason = str(error) if str(error) in _STOPS else "session_lost"
                 check = Check(code, "fail", _STOPS[reason])
             checks.append(check)
 
         if reason:
-            return Validation(tuple(checks), None, None, self.evidence, reason)
+            return Validation(tuple(checks), None, None, self.evidence, reason, AllocationPolicy.version)
         return Validation(
             tuple(checks), sha256(self.candidate.new_content.encode("utf-8")).hexdigest(),
-            self.changes.text, self.evidence, "preview_only",
+            self.changes.text, self.evidence, "preview_only", AllocationPolicy.version,
             self.changes.added, self.changes.removed, self.changes.hunks,
         )
 

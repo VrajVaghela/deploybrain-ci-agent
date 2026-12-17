@@ -86,8 +86,8 @@ class Validation:
     safe_diff: str | None
     evidence_ids: tuple[str, ...]
     reason: str
+    policy_version: str
     added: int | None = None
     removed: int | None = None
     hunks: int | None = None
     ci: Literal["unknown"] = "unknown"
-    policy_version: str = "allocation-v1"

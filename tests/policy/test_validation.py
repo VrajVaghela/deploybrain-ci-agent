@@ -8,7 +8,7 @@ import pytest
 
 from agent.fakes import (
     HEAD, INPUT, LOG, NOW, PATH, PROPOSE, READ_DIFF, READ_FILE, REPLACEMENT, ROUTE,
-    SCOPE, SOURCE, tool,
+    SCOPE, SOURCE, scripted, tool,
 )
 from agent.git_fakes import DISPATCH, HUNKS, Objects, investigation
 from deploybrain.agent import investigate
@@ -150,7 +150,9 @@ def test_v3_rechecks_existing_tree_without_rereading_source(fault):
     ports, candidate = propose(objects=objects)
     entry, = objects.objects[DISPATCH].entries
     objects.alter(DISPATCH, entries=(replace(entry, **fault),))
-    refused(review(ports, candidate), 3)
+    result = review(ports, candidate)
+    refused(result, 3)
+    assert "pinned tree" in result.checks[2].summary
     assert len(objects.calls) == 17 and objects.calls[-1][0] == "tree"
 
 
@@ -169,6 +171,19 @@ def test_missing_diff_is_not_backfilled():
     refused(review(ports, candidate), 4)
     assert [kind for kind, _, _ in ports.source.transport.calls] == ["tree"] * 3
     assert len(ports.provider.requests) == 2
+
+
+@pytest.mark.parametrize("fault", ["truncated", "missing_parent"])
+def test_v4_rejects_incomplete_evidence_from_a_faulty_source(fault):
+    ports = scripted(READ_DIFF, READ_FILE, PROPOSE)
+    diff = ports.source.diff
+    if fault == "truncated":
+        ports.source.diff = replace(diff, text=diff.text.rsplit("\n+", 1)[0] + "\n")
+    else:
+        ports.source.diff = replace(diff, parent_text=None)
+    candidate = investigate(INPUT, ports)
+    refused(review(ports, candidate), 4)
+    assert len(ports.source.reads) == 2
 
 
 @pytest.mark.parametrize("proposal,gate", [
@@ -248,6 +263,32 @@ def test_event_sink_failure_halts_checks_before_tree_lookup():
     ports.events.emit_step = lost
     refused(review(ports, candidate), 1, "session_lost")
     assert len(ports.source.transport.calls) == 14
+
+
+def test_final_event_cannot_release_a_late_preview():
+    ports, candidate = propose(data=replace(INPUT, review_closes_at=NOW + timedelta(seconds=1)))
+    record = ports.events.emit_step
+
+    def delayed(*args):
+        record(*args)
+        if args[4].startswith("V9 "):
+            ports.clock.elapsed = 1
+
+    ports.events.emit_step = delayed
+    refused(review(ports, candidate), 9, "review_closed")
+
+
+def test_configured_sensitivity_check_stops_at_the_first_unsafe_version():
+    ports, candidate = propose()
+    inspected = []
+
+    def screen(text):
+        inspected.append(text)
+        return False
+
+    ports.source.safe_to_share = screen
+    refused(review(ports, candidate), 5)
+    assert inspected == [SOURCE]
 
 
 @pytest.mark.parametrize("error", [ValueError("canary"), Stop("canary")])
