@@ -26,6 +26,7 @@ def test_correlated_evidence_in_either_order(file_first):
         assert investigate(INPUT, ports) == Candidate(PATH, REPLACEMENT, SCOPE.session_id, ids)
         assert session.diff.scope == session.file.scope == SCOPE
         assert session.diff.parent_sha == PARENT
+        assert session.diff.parent_text == ORIGINAL
         assert session.diff.blob_id == session.file.blob_id == objects.blob_id
         assert session.file.mode == "100644"
         assert ports.guard.charged == len(ports.provider.requests) == 3
@@ -38,6 +39,18 @@ def test_correlated_evidence_in_either_order(file_first):
         assert "return requested" not in repr(ports.events.steps) + repr(session.diff)
     assert session.file is session.diff is None
     assert len(objects.calls) == 14
+
+
+def test_confirm_existing_receipt_rechecks_only_the_pinned_tree():
+    objects = Objects()
+    ports = investigation(objects, READ_FILE, PROPOSE)
+    with ports.session as session:
+        investigate(INPUT, ports)
+        objects.calls.clear()
+        assert ports.source.confirm_file(session.file, session.pending.remaining)
+        assert session.file.tree_sha == ROOT
+        assert [oid for _, oid, _ in objects.calls] == [ROOT, SRC, DISPATCH]
+        assert session.diff is None
 
 
 def test_diff_only_verifies_parent_without_fetching_head_blob_or_granting_e3():

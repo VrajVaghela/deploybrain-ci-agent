@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ class InvestigationInput:
 class Candidate:
     """Unvalidated full replacement. Never serialize into an incident or event."""
 
-    path: str
+    path: str = field(repr=False)
     new_content: str = field(repr=False)
     session_id: str
     evidence_ids: tuple[str, ...]
@@ -67,3 +68,26 @@ class Candidate:
 class Handoff:
     reason: str
     evidence_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Check:
+    code: str
+    result: Literal["pass", "fail", "skipped"]
+    summary: str
+
+
+@dataclass(frozen=True)
+class Validation:
+    """Review projection only. A worker owns state transitions."""
+
+    checks: tuple[Check, ...]
+    candidate_digest: str | None
+    safe_diff: str | None
+    evidence_ids: tuple[str, ...]
+    reason: str
+    policy_version: str
+    added: int | None = None
+    removed: int | None = None
+    hunks: int | None = None
+    ci: Literal["unknown"] = "unknown"

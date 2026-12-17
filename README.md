@@ -2,7 +2,7 @@
 
 DeployBrain helps a maintainer decide what to do when a GitHub Actions build fails just before a winter blanket pickup. The goal is to trace the failure to the exact commit, show a small evidence-backed fix when possible, and hand the incident to a person when the evidence or review time runs out.
 
-**Status** · Track C's bounded investigation and pinned Git evidence reads run offline with scripted inputs. Team integration, candidate validation and live providers remain pending.
+**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline with scripted inputs. The result is a review preview or a handoff. Team integration and live services remain pending.
 
 ## Start here
 
@@ -10,18 +10,28 @@ Read the [shared project context](context/SHARED_CONTEXT.md) for the proposed co
 
 ## Run the offline investigation tests
 
-From the repository root with Python 3.12 and pytest installed, run `python -m pytest -q tests/agent`. The [fixtures](tests/agent/fakes.py) use synthetic logs and source, a simulated clock, scripted replies and an in-memory recorder. The loop has no writer.
+From the repository root with Python 3.12 and pytest installed, run `python -m pytest -q`. To run just the [paired unread challenge and control](tests/policy/test_validation.py), use `python -m pytest -q tests/policy -k t23`. The [fixtures](tests/agent/fakes.py) use synthetic logs and source, a simulated clock, scripted replies and an in-memory recorder. There is no writer.
 
 | Scripted case | Requests | Reads | Result at the worker boundary |
 |---|---:|---:|---|
-| 17:30 IST, log path absent | 3 | 2 | One unvalidated candidate with E1, E2 and E3 |
-| Same target, file read skipped | 2 | 1 | One unvalidated candidate with E1 and E2 only |
+| 17:30 IST, log path absent | 3 | 2 | `preview_ready / preview_only` · E1, E2 and E3, all nine checks pass, CI unknown |
+| Same target, file read skipped | 2 | 1 | `needs_review / policy_rejected` · E1 and E2, V3 fails, V4–V9 skipped |
 | 17:45 IST review cutoff | 0 | 0 | `review_closed` |
 | ML fixture at 0.74 with a 0.75 threshold | 0 | 0 | `low_confidence` |
 
-The worker calls [`investigate(input, ports)`](src/deploybrain/agent/loop.py) inside a fresh [session](src/deploybrain/agent/ports.py). Keep the candidate and read receipts in memory through validation, then close the session. Only the worker advances incident state. Never display an unvalidated replacement. The unread case preserves missing evidence for the future V3 check. No policy verdict or CI result is available yet.
+Requests count scripted provider calls. Reads count successful investigation tools. Both eligible cases submit the same replacement once. Each starts a fresh [session](src/deploybrain/agent/ports.py).
 
-The [shared types](src/deploybrain/contracts.py) and proposed read boundary await producer and consumer review. See [contributions and test evidence](CONTRIBUTIONS.md).
+### Candidate review
+
+The worker calls [`investigate(input, ports)`](src/deploybrain/agent/loop.py) inside `with ports.session:`. A `Handoff` ends the investigation. For a `Candidate`, pass the same object and ports directly to [`validate(candidate, ports, policy=policy, current_head_sha=head)`](src/deploybrain/policy/validation.py) before leaving the session. Supply [`AllocationPolicy(repository_id, repo)`](src/deploybrain/policy/allocation.py) from trusted configuration and the worker's current base observation. The offline fixture simulates both. Validation consumes the proposal once and closes the session. Keep the raw candidate in memory only.
+
+1. V1–V4 check ownership, the exact allowed path, the original file receipt and overlap with the verified parent change. V3 rechecks only the trees pinned by E3. An unread target stops before any lookup with “The target was never read in this investigation.”
+2. V5–V7 check both file versions, ignore comment-only or formatting-only edits and count lines from a local unified diff with one context line. At most 20 added plus removed lines, 25% of the original lines and two hunks are allowed. The control costs 2 of 8 lines.
+3. V8–V9 parse Python without executing it, check the parent comparison, verify the exact-stock diagnostic and recheck display clearance, base, lease and time. The pilot accepts only a single operator restoration in the final return of `can_allocate(requested, available)` at `src/dispatch/allocation.py`. The result must match the verified parent file byte for byte. Other diagnostic formats and edit families require separate review.
+
+Only the worker advances state. Map `preview_only` to `preview_ready` and other reasons to `needs_review`. Render the returned [Validation](src/deploybrain/contracts.py) as escaped text. It includes all nine ordered results. The event sink receives safe summaries for attempted checks while authority holds. A refusal withholds the diff, counts and digest. A preview supplies the local diff, line counts and SHA-256 of the replacement bytes. CI remains unknown. A maintainer still needs to run unchanged checks for 11/12, 12/12, 13/12 and 1/0.
+
+The shared types, event sink and proposed read boundary await producer and consumer review. See [contributions and test evidence](CONTRIBUTIONS.md).
 
 ### Pinned evidence handoff
 
@@ -30,9 +40,9 @@ Inject [GitHubSource](src/deploybrain/agent/github.py) as the source port. Track
 The proposed transport accepts an object kind, full SHA and remaining seconds. Enforce time and response-size limits during I/O. Return the original scope, actual object ID and an explicit completeness flag with [commit metadata and file hunks](https://docs.github.com/en/rest/commits/commits#get-a-commit), [nonrecursive trees](https://docs.github.com/en/rest/git/trees#get-a-tree) or [decoded blob bytes](https://docs.github.com/en/rest/git/blobs#get-a-blob). Refuse partial pages, truncation, redaction and unavailable objects. Never retry against a branch. The reader rechecks time and lease between calls.
 
 - **E2** requires one parent and one modified allowed file. The reader verifies both trees, [applies the exact hunks](src/deploybrain/agent/patch.py) to the parent bytes and checks the reconstructed size and [Git blob ID](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) against the failing tree. This does not issue E3.
-- **E3** requires an explicit file read. Every directory must resolve uniquely to a tree and the final entry to a `100644` blob. The reader verifies the byte count and Git ID. The private receipt retains the exact UTF-8 text, mode, scoped path, blob ID and SHA-256 digest. Either read can come first. Both receipts must identify the same head blob.
+- **E3** requires an explicit file read. Every directory must resolve uniquely to a tree and the final entry to a `100644` blob. The reader verifies the byte count and Git ID. The private receipt retains the exact UTF-8 text, mode, scoped path, root tree ID, blob ID and SHA-256 digest. Either read can come first. Both receipts must identify the same head blob.
 
-The pilot accepts SHA-1 repositories, ASCII Python paths under `src/` up to 255 characters and six nested directories, and safe nonblank UTF-8 text up to 8 KiB per file and rendered patch. Diff verification requires LF-terminated versions. Multi-file commits, renames and unsupported evidence stop the investigation. For the sample path, a successful diff uses nine transport reads including the parent blob. An explicit file read uses five more including the head blob.
+The reader accepts SHA-1 repositories, ASCII Python paths under `src/` up to 255 characters and six nested directories, and safe nonblank UTF-8 text up to 8 KiB per file and rendered patch. Diff verification requires LF-terminated versions. Multi-file commits, renames and unsupported evidence stop the investigation. For the sample path, a successful diff uses nine transport reads including the parent blob. An explicit file read uses five more including the head blob. V3 adds three tree reads for that existing receipt. Validation never requests a missing commit patch or blob.
 
 ## Pilot scenario
 

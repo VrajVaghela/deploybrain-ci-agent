@@ -63,8 +63,11 @@ class FakeGuard:
     active = True
     charged = 0
 
+    def __init__(self, scope=SCOPE):
+        self.scope = scope
+
     def owns(self, scope):
-        return self.active and scope == SCOPE
+        return self.active and scope == self.scope
 
     def reserve(self, scope, cap):
         if not self.owns(scope) or self.charged >= cap:
@@ -76,8 +79,8 @@ class FakeGuard:
 class FakeSource:
     def __init__(self):
         self.reads = []
-        self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH)
-        self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE)
+        self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH, REPLACEMENT)
+        self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE, "1" * 40)
 
     def read_diff(self, scope, remaining):
         self.reads.append(("diff", scope, remaining()))
@@ -86,6 +89,13 @@ class FakeSource:
     def read_file(self, scope, remaining):
         self.reads.append(("file", scope, remaining()))
         return self.file
+
+    def confirm_file(self, receipt, remaining):
+        remaining()
+        return receipt == self.file
+
+    def safe_to_share(self, text):
+        return True
 
 
 class Script:

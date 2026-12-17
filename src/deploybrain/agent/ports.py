@@ -5,7 +5,7 @@ from datetime import datetime
 from hashlib import sha256
 from typing import Callable, Protocol
 
-from deploybrain.contracts import AttemptKey
+from deploybrain.contracts import AttemptKey, Candidate, InvestigationInput
 
 from .protocol import TOOLS, Reply
 
@@ -30,6 +30,8 @@ class Diff:
     parent_sha: str
     blob_id: str
     text: str = field(repr=False)
+    # Available only to validation. Never add the whole parent to a prompt.
+    parent_text: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -38,10 +40,27 @@ class File:
     blob_id: str
     mode: str
     text: str = field(repr=False)
+    tree_sha: str
 
     @property
     def digest(self) -> str:
         return sha256(self.text.encode("utf-8")).hexdigest()
+
+
+Remaining = Callable[[], float]
+
+
+@dataclass(frozen=True, repr=False)
+class Pending:
+    """The executor's one-use binding. Keep the original deadline and lease."""
+
+    data: InvestigationInput
+    ports: "Ports"
+    candidate: Candidate
+    file: File | None
+    digest: str | None
+    diff: Diff | None
+    remaining: Remaining
 
 
 class Session:
@@ -52,10 +71,12 @@ class Session:
         self.started = False
         self.diff: Diff | None = None
         self.file: File | None = None
+        self.pending: Pending | None = None
 
     def close(self) -> None:
         self.started = True
         self.diff = self.file = None
+        self.pending = None
 
     def __enter__(self):
         return self
@@ -77,9 +98,6 @@ class Guard(Protocol):
         ...
 
 
-Remaining = Callable[[], float]
-
-
 class IdentityMismatch(Exception):
     """A read returned evidence outside the requested binding."""
 
@@ -93,6 +111,14 @@ class Source(Protocol):
 
     def read_file(self, scope: Scope, remaining: Remaining) -> File:
         """The full regular 100644 blob at head_sha and allowed_path."""
+        ...
+
+    def confirm_file(self, receipt: File, remaining: Remaining) -> bool:
+        """Re-resolve a prior read against the pinned tree. Never issue evidence."""
+        ...
+
+    def safe_to_share(self, text: str) -> bool:
+        """Explicit approval from the configured local sensitivity check."""
         ...
 
 
@@ -149,7 +175,7 @@ class Usage:
 class Events(Protocol):
     def emit_step(
         self, incident_id: str, session_id: str, kind: str, tool: str | None,
-        summary: str, evidence_ids: tuple[str, ...], duration_ms: int, usage: Usage,
+        summary: str, evidence_ids: tuple[str, ...], duration_ms: int | None, usage: Usage | None,
     ) -> None:
         """Append under the active lease or raise."""
         ...

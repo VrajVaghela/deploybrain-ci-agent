@@ -4,7 +4,7 @@ from deploybrain.contracts import Candidate, Handoff, InvestigationInput
 
 from .authority import Authority, check_input, check_route, git_blob_id, is_sha, safe_text
 from .ports import (
-    Diff, Exchange, File, IdentityMismatch, Ports, Prompt, Response, TransientError, Usage,
+    Diff, Exchange, File, IdentityMismatch, Pending, Ports, Prompt, Response, TransientError, Usage,
 )
 from .protocol import Call, Reply, Stop, parse_reply
 
@@ -77,9 +77,13 @@ class _Investigation:
                 self.emit(
                     "candidate_received", call.name, "Proposal received for validation.", start, usage
                 )
-                return Candidate(
-                    self.scope.allowed_path, call.new_content, self.scope.session_id, self.evidence
+                candidate = Candidate(call.path, call.new_content, self.scope.session_id, self.evidence)
+                file = self.session.file
+                self.session.pending = Pending(
+                    self.data, self.ports, candidate, file, file.digest if file else None,
+                    self.session.diff, self.authority.remaining,
                 )
+                return candidate
             try:
                 self.read(call)
             except Stop as stop:
@@ -120,7 +124,7 @@ class _Investigation:
             self.session.diff = receipt
             self.evidence += ("E2",)
         else:
-            if receipt.mode != "100644":
+            if receipt.mode != "100644" or not is_sha(receipt.tree_sha):
                 raise Stop("tool_denied")
             if git_blob_id(receipt.text.encode("utf-8")) != receipt.blob_id:
                 raise Stop("identity_mismatch")
@@ -142,7 +146,7 @@ def investigate(input: InvestigationInput, ports: Ports) -> Candidate | Handoff:
     """Call once inside a fresh Session. Only the worker advances incident state."""
     if ports.session.started:
         return Handoff("session_lost", ())
-    if ports.session.file is not None or ports.session.diff is not None:
+    if any(item is not None for item in (ports.session.file, ports.session.diff, ports.session.pending)):
         ports.session.close()
         return Handoff("session_lost", ())
     ports.session.started = True
