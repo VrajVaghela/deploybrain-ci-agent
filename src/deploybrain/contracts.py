@@ -57,7 +57,7 @@ class InvestigationInput:
 class Candidate:
     """Unvalidated full replacement. Never serialize into an incident or event."""
 
-    path: str
+    path: str = field(repr=False)
     new_content: str = field(repr=False)
     session_id: str
     evidence_ids: tuple[str, ...]

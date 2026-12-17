@@ -79,6 +79,10 @@ _SENSITIVE = re.compile(
 )
 
 
+def shareable(text: str, approve: Callable[[str], bool]) -> bool:
+    return safe_text(text) and not _SENSITIVE.search(text) and approve(text) is True
+
+
 def verify_blob(entry: Entry, content: bytes) -> None:
     if type(content) is not bytes or len(content) != entry.size:
         raise ValueError
@@ -92,7 +96,7 @@ class GitHubSource:
         self.safe_to_share = safe_to_share
 
     def _text(self, text: str) -> str:
-        if not safe_text(text) or _SENSITIVE.search(text) or self.safe_to_share(text) is not True:
+        if not shareable(text, self.safe_to_share):
             raise ValueError
         return text
 
@@ -148,6 +152,11 @@ class GitHubSource:
         entry = self._resolve(self._head(scope, remaining), remaining)
         return File(scope, entry.sha, entry.mode, self._content(scope, entry, remaining))
 
+    def confirm_file(self, receipt: File, remaining: Remaining) -> bool:
+        entry = self._resolve(self._head(receipt.scope, remaining), remaining)
+        verify_blob(entry, receipt.text.encode("utf-8"))
+        return (entry.sha, entry.mode) == (receipt.blob_id, receipt.mode)
+
     def read_diff(self, scope: Scope, remaining: Remaining) -> Diff:
         head = self._head(scope, remaining)
         change, = head.changes  # Pilot supports exactly one in-place change.
@@ -170,4 +179,4 @@ class GitHubSource:
         self._text(reconstructed)
         path = scope.allowed_path
         text = self._text(f"--- a/{path}\n+++ b/{path}\n{hunks}")
-        return Diff(scope, parent.sha, target.sha, text)
+        return Diff(scope, parent.sha, target.sha, text, original)

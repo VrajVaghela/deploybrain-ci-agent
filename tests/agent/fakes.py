@@ -76,7 +76,7 @@ class FakeGuard:
 class FakeSource:
     def __init__(self):
         self.reads = []
-        self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH)
+        self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH, REPLACEMENT)
         self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE)
 
     def read_diff(self, scope, remaining):
@@ -86,6 +86,13 @@ class FakeSource:
     def read_file(self, scope, remaining):
         self.reads.append(("file", scope, remaining()))
         return self.file
+
+    def confirm_file(self, receipt, remaining):
+        remaining()
+        return receipt == self.file
+
+    def safe_to_share(self, text):
+        return True
 
 
 class Script:

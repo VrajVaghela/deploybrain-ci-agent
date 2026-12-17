@@ -37,7 +37,7 @@ class Reply:
 class Call:
     id: str
     name: str
-    path: str | None = None
+    path: str | None = field(default=None, repr=False)
     new_content: str | None = field(default=None, repr=False)
 
 
@@ -69,6 +69,7 @@ def parse_reply(reply: Reply, allowed_path: str) -> Call:
         raise Stop("tool_denied")
     if not all(bounded_text(value) for value in args.values()):
         raise Stop("tool_denied")
-    if "path" in args and args["path"] != allowed_path:
+    # A proposal is terminal data. Preserve its actual path for a V2 refusal.
+    if name == "read_file" and args["path"] != allowed_path:
         raise Stop("tool_denied")
     return Call(key, name, **args)

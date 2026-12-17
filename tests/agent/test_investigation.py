@@ -22,8 +22,12 @@ def test_grounded_candidate_and_private_validation_boundary():
         assert result == Candidate(PATH, REPLACEMENT, SCOPE.session_id, ("E1", "E2", "E3"))
         assert session.diff == ports.source.diff
         assert session.file.digest == sha256(SOURCE.encode()).hexdigest()
+        assert session.pending.candidate is result
+        assert session.pending.digest == session.file.digest
+        assert session.pending.file is session.file and session.pending.diff is session.diff
+        assert REPLACEMENT not in repr(session.pending)
         assert REPLACEMENT not in repr(result)
-    assert session.file is session.diff is None
+    assert session.file is session.diff is session.pending is None
     assert ports.source.reads == [("diff", SCOPE, 45), ("file", SCOPE, 45)]
     assert ports.guard.charged == len(ports.provider.requests) == 3
     first, second, third = [req[2] for req in ports.provider.requests]
@@ -50,6 +54,16 @@ def test_unread_proposal_has_no_e3_or_implicit_read_and_no_follow_up():
         assert ports.source.reads == [("diff", SCOPE, 45)]
         assert investigate(INPUT, ports) == Handoff("session_lost", ())
         assert len(ports.provider.requests) == 2
+
+
+def test_proposed_path_is_private_untrusted_data_and_never_a_read():
+    path = "tests/private.py"
+    ports = scripted(tool("p", "propose_fix", path=path, new_content="private"), READ_FILE)
+    with ports.session:
+        result = investigate(INPUT, ports)
+        assert result.path == path
+        assert "private" not in repr(result) + repr(ports.events.steps)
+        assert not ports.source.reads and len(ports.provider.requests) == 1
 
 
 def test_file_can_be_read_first():
