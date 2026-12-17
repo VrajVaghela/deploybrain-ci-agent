@@ -36,6 +36,8 @@ PATCH = f"""--- a/{PATH}
 +    return requested < available
 """
 REPLACEMENT = SOURCE.replace(" < ", " <= ")
+# git hash-object --stdin on the UTF-8 LF fixture.
+SOURCE_ID = "d1c3ae64b39a7dde35f355142be6f04f465043db"
 
 
 def tool(key, name, **args):
@@ -74,8 +76,8 @@ class FakeGuard:
 class FakeSource:
     def __init__(self):
         self.reads = []
-        self.diff = Diff(SCOPE, "b" * 40, "c" * 40, PATCH)
-        self.file = File(SCOPE, "c" * 40, "100644", SOURCE)
+        self.diff = Diff(SCOPE, "b" * 40, SOURCE_ID, PATCH)
+        self.file = File(SCOPE, SOURCE_ID, "100644", SOURCE)
 
     def read_diff(self, scope, remaining):
         self.reads.append(("diff", scope, remaining()))

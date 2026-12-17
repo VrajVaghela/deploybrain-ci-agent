@@ -3,6 +3,7 @@
 import math
 import re
 from datetime import datetime, timedelta
+from hashlib import sha1
 
 from deploybrain.contracts import InvestigationInput
 
@@ -12,6 +13,12 @@ from .protocol import Stop, bounded_text
 
 def is_sha(value: str) -> bool:
     return isinstance(value, str) and value != "0" * 40 and bool(re.fullmatch("[0-9a-f]{40}", value))
+
+
+def git_blob_id(content: bytes) -> str:
+    """Git object identity for SHA-1 repositories, separate from the receipt's SHA-256."""
+    header = f"blob {len(content)}\0".encode("ascii")
+    return sha1(header + content, usedforsecurity=False).hexdigest()
 
 
 def allowed_source_path(path: str) -> bool:

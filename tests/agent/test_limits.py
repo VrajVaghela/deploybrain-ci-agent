@@ -138,6 +138,9 @@ def test_lost_event_sink_stops_and_discards_private_receipts():
     ({"scope": replace(SCOPE, head_sha="f" * 40)}, "identity_mismatch"),
     ({"scope": replace(SCOPE, session_id="old")}, "identity_mismatch"),
     ({"blob_id": ""}, "tool_denied"),
+    ({"blob_id": "f" * 40}, "identity_mismatch"),
+    ({"mode": "100755"}, "tool_denied"),
+    ({"text": "shortened but printable\n"}, "identity_mismatch"),
     ({"text": "x" * 8193}, "tool_denied"),
     ({"text": "\x1b[31msecret"}, "tool_denied"),
 ])

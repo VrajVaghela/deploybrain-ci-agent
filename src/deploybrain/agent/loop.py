@@ -2,7 +2,7 @@
 
 from deploybrain.contracts import Candidate, Handoff, InvestigationInput
 
-from .authority import Authority, check_input, check_route, is_sha, safe_text
+from .authority import Authority, check_input, check_route, git_blob_id, is_sha, safe_text
 from .ports import (
     Diff, Exchange, File, IdentityMismatch, Ports, Prompt, Response, TransientError, Usage,
 )
@@ -122,6 +122,8 @@ class _Investigation:
         else:
             if receipt.mode != "100644":
                 raise Stop("tool_denied")
+            if git_blob_id(receipt.text.encode("utf-8")) != receipt.blob_id:
+                raise Stop("identity_mismatch")
             self.session.file = receipt
             self.evidence += ("E3",)
         self.history.append(Exchange(call.name, call.id, call.path, receipt.text))

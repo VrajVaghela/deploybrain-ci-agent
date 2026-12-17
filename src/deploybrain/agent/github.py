@@ -2,10 +2,9 @@
 
 import re
 from dataclasses import dataclass, field
-from hashlib import sha1
 from typing import Callable, Literal, Protocol
 
-from .authority import allowed_source_path, is_sha, safe_text
+from .authority import allowed_source_path, git_blob_id, is_sha, safe_text
 from .patch import apply_patch
 from .ports import Diff, File, IdentityMismatch, Remaining, Scope
 from .protocol import MAX_BYTES
@@ -83,8 +82,7 @@ _SENSITIVE = re.compile(
 def verify_blob(entry: Entry, content: bytes) -> None:
     if type(content) is not bytes or len(content) != entry.size:
         raise ValueError
-    header = f"blob {len(content)}\0".encode("ascii")
-    if sha1(header + content, usedforsecurity=False).hexdigest() != entry.sha:
+    if git_blob_id(content) != entry.sha:
         raise IdentityMismatch
 
 
