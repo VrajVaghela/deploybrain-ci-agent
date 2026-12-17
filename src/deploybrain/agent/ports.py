@@ -99,7 +99,11 @@ class Guard(Protocol):
 
 
 class IdentityMismatch(Exception):
-    """A read returned evidence outside the requested binding."""
+    """An adapter or its response falls outside the requested binding."""
+
+
+class UnsafeEvidence(Exception):
+    """A local sensitivity check withheld approval for the prompt."""
 
 
 class Source(Protocol):
@@ -157,6 +161,10 @@ class Response:
 
 class TransientError(Exception):
     """Transport failed before a response was received."""
+
+
+class BudgetExhausted(Exception):
+    """The provider cannot stay within the authorized token, time or spend limit."""
 
 
 class Provider(Protocol):
