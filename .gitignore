@@ -1,0 +1,46 @@
+# Only the standalone team brief is shared from the planning workspace.
+/context/*
+!/context/SHARED_CONTEXT.md
+
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# Python environments, caches and build outputs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local incident data, archives and generated model artifacts
+*.sqlite*
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.log
+/data/raw/
+/artifacts/
+/tmp/
+*.joblib
+*.pkl
+
+# Editor and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
