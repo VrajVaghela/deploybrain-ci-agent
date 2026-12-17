@@ -140,6 +140,15 @@ class _Trial:
         if not self.reserved:
             return Outcome(reason)
         result = reconcile(self.intent, self.reader, self.ports.clock)
+        # A timeout can bypass the normal post-call check. A verified effect
+        # stays visible even if authority expired while the request was in flight.
+        if reason == "publication_unknown":
+            try:
+                self.window()
+            except _Blocked as stop:
+                reason = stop.reason
+            except Exception:
+                reason = "session_lost"
         if result.reason is None:
             return replace(result, warning=reason)
         if result.reason == "publication_unknown":
