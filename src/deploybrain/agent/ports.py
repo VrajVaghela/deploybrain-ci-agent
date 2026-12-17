@@ -99,7 +99,11 @@ class Guard(Protocol):
 
 
 class IdentityMismatch(Exception):
-    """A read returned evidence outside the requested binding."""
+    """An adapter or its response falls outside the requested binding."""
+
+
+class UnsafeEvidence(Exception):
+    """A local sensitivity check withheld approval for the prompt."""
 
 
 class Source(Protocol):

@@ -4,7 +4,8 @@ from deploybrain.contracts import Candidate, Handoff, InvestigationInput
 
 from .authority import Authority, check_input, check_route, git_blob_id, is_sha, safe_text
 from .ports import (
-    Diff, Exchange, File, IdentityMismatch, Pending, Ports, Prompt, Response, TransientError, Usage,
+    BudgetExhausted, Diff, Exchange, File, IdentityMismatch, Pending, Ports, Prompt, Response,
+    TransientError, UnsafeEvidence, Usage,
 )
 from .protocol import Call, Reply, Stop, parse_reply
 
@@ -41,6 +42,15 @@ class _Investigation:
             usage = Usage(ordinal, None, None)
             try:
                 response = self.ports.provider.request(self.scope, ordinal, prompt)
+            except BudgetExhausted:
+                self.authority.remaining()
+                raise Stop("budget_exhausted") from None
+            except IdentityMismatch:
+                self.authority.remaining()
+                raise Stop("identity_mismatch") from None
+            except UnsafeEvidence:
+                self.authority.remaining()
+                raise Stop("tool_denied") from None
             except Exception as error:
                 self.emit("inference_failed", None, "Provider request failed.", start, usage)
                 if isinstance(error, TransientError) and not retried:
