@@ -145,6 +145,35 @@ def test_local_counter_cannot_rewrite_the_reserved_request():
     assert len(request["toolConfig"]["tools"]) == 3
 
 
+def test_failed_sensitivity_check_is_never_a_retryable_transport_failure():
+    def broken(text):
+        raise TransientError("canary")
+
+    ports, client, _ = offline(DIFF)
+    provider = replace(ports.provider, safe_to_share=broken)
+    assert investigate(INPUT, replace(ports, provider=provider)) == Handoff("tool_denied", ("E1",))
+    assert ports.guard.charged == 1 and not client.windows and not ports.events.steps
+
+
+@pytest.mark.parametrize("reading", [-1, float("nan"), OSError("canary")])
+def test_bad_duration_discards_reply_but_keeps_known_usage(reading):
+    def once():
+        ports.clock.monotonic = original
+        if isinstance(reading, Exception):
+            raise reading
+        return reading
+
+    def respond():
+        ports.clock.monotonic = once
+        return DIFF
+
+    ports, client, objects = offline(respond, FIX)
+    original = ports.clock.monotonic
+    assert investigate(INPUT, ports) == Handoff("budget_exhausted", ("E1",))
+    assert len(client.requests) == 1 and not objects.calls and not ports.events.steps
+    assert ports.provider.meter.measurements == [Measurement(Usage(1, 100, 20), None, 300)]
+
+
 @pytest.mark.parametrize("revoke", [True, False])
 def test_preparation_cannot_outlive_authority(revoke):
     def prepare(body):

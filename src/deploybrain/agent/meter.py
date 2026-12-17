@@ -27,7 +27,7 @@ class Rates:
 @dataclass(frozen=True)
 class Measurement:
     usage: Usage
-    duration_ms: int
+    duration_ms: int | None
     estimated_nanos: int | None
 
 
@@ -73,7 +73,7 @@ class Meter:
         self.inputs_left -= input_bound
         self.outputs_left -= output
 
-    def finish(self, sent: int | None, received: int | None, duration_ms: int) -> None:
+    def finish(self, sent: int | None, received: int | None, duration_ms: int | None) -> None:
         """Keep the full reservation for failed calls and incomplete accounting."""
         if self._pending is None:
             raise BudgetExhausted

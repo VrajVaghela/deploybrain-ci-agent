@@ -50,8 +50,11 @@ def _invoke(client: ConverseClient, body: dict) -> dict:
     if not isinstance(result, dict) or "Error" in result:
         raise ProviderError
     metadata = result.get("ResponseMetadata", {})
-    if (not isinstance(metadata, dict) or metadata.get("HTTPStatusCode", 200) != 200
-            or metadata.get("RetryAttempts", 0) != 0):
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("HTTPStatusCode", 200) != 200
+        or metadata.get("RetryAttempts", 0) != 0
+    ):
         raise ProviderError
     return result
 
@@ -80,7 +83,11 @@ class BedrockProvider:
         start = self.clock.monotonic()
         now = self.clock.now()
         evidence = (prompt.log, *(read.result for read in prompt.history))
-        if not all(shareable(text, self.safe_to_share) for text in evidence):
+        try:
+            approved = all(shareable(text, self.safe_to_share) for text in evidence)
+        except Exception:
+            raise UnsafeEvidence from None
+        if not approved:
             raise UnsafeEvidence
         body = request_body(prompt, self.model_id, self.meter.output_cap())
         try:
@@ -106,8 +113,15 @@ class BedrockProvider:
             sent, received = reply.input_tokens, reply.output_tokens
         finally:
             # Even a late result must be accounted for. C1 rechecks authority before use.
-            duration = self.clock.monotonic() - sent_at
-            if not math.isfinite(duration) or duration < 0:
-                raise BudgetExhausted
-            self.meter.finish(sent, received, int(duration * 1000))
+            self._finish(sent_at, sent, received)
         return Response(self.scope, ordinal, reply)
+
+    def _finish(self, sent_at: float, sent: int | None, received: int | None) -> None:
+        try:
+            elapsed = (self.clock.monotonic() - sent_at) * 1000
+            duration_ms = int(elapsed) if math.isfinite(elapsed) and elapsed >= 0 else None
+        except Exception:
+            duration_ms = None
+        self.meter.finish(sent, received, duration_ms)
+        if duration_ms is None:
+            raise BudgetExhausted
