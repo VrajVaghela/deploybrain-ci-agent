@@ -36,6 +36,7 @@ class _Trial:
         self.writer_for = writer_for
         self.reserved = False
         self.last_view: Snapshot | None = None
+        self.returned_number: str | None = None
 
     def window(self) -> float:
         try:
@@ -77,6 +78,11 @@ class _Trial:
         if self.intent.phase == "ref" and not prepared(self.intent, view):
             raise _Blocked("publication_unknown")
 
+    def check_owner(self) -> float:
+        if self.store.current(self.intent) is not True:
+            raise _Blocked("session_lost")
+        return self.window()
+
     def before_write(self, *, opening_draft: bool = False) -> float:
         self.preflight(opening_draft=opening_draft)
         if self.writer.target != self.target:
@@ -84,9 +90,7 @@ class _Trial:
         if opening_draft:
             # Only a confirmed new ref with no PR can enter recoverable draft dispatch.
             self.advance("draft")
-        if self.store.current(self.intent) is not True:
-            raise _Blocked("session_lost")
-        return self.window()
+        return self.check_owner()
 
     def run(self, content: bytes) -> Outcome:
         plan = self.intent.plan
@@ -102,6 +106,7 @@ class _Trial:
             return Outcome("publication_unknown")
         self.reserved = True
         self.preflight()
+        self.check_owner()
         self.writer = self.writer_for(self.target)
 
         blob = self.writer.create_blob(content, self.before_write())
@@ -133,13 +138,18 @@ class _Trial:
         )
         if not valid_number(number):
             raise _Blocked("publication_unknown")
+        self.returned_number = number
         self.advance("verify", number=number)
         return verify(self.intent, self.snapshot())
 
     def recover(self, reason: str) -> Outcome:
         if not self.reserved:
             return Outcome(reason)
-        result = reconcile(self.intent, self.reader, self.ports.clock)
+        expected = self.intent
+        if self.returned_number:
+            # A failed checkpoint must not erase a number we already received.
+            expected = replace(expected, phase="verify", number=self.returned_number)
+        result = reconcile(expected, self.reader, self.ports.clock)
         # A timeout can bypass the normal post-call check. A verified effect
         # stays visible even if authority expired while the request was in flight.
         if reason == "publication_unknown":
