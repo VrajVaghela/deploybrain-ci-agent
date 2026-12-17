@@ -24,8 +24,11 @@ class Scope:
 
 @dataclass(frozen=True)
 class Diff:
+    """Complete single-path change for scope.allowed_path at scope.head_sha."""
+
     scope: Scope
     parent_sha: str
+    blob_id: str
     text: str = field(repr=False)
 
 
@@ -33,6 +36,7 @@ class Diff:
 class File:
     scope: Scope
     blob_id: str
+    mode: str
     text: str = field(repr=False)
 
     @property

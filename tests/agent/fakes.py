@@ -74,8 +74,8 @@ class FakeGuard:
 class FakeSource:
     def __init__(self):
         self.reads = []
-        self.diff = Diff(SCOPE, "b" * 40, PATCH)
-        self.file = File(SCOPE, "c" * 40, SOURCE)
+        self.diff = Diff(SCOPE, "b" * 40, "c" * 40, PATCH)
+        self.file = File(SCOPE, "c" * 40, "100644", SOURCE)
 
     def read_diff(self, scope, remaining):
         self.reads.append(("diff", scope, remaining()))

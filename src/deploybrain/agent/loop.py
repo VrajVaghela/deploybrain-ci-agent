@@ -109,15 +109,18 @@ class _Investigation:
         self.authority.remaining()
         if not isinstance(receipt, Diff if diff else File) or receipt.scope != self.scope:
             raise Stop("identity_mismatch")
-        if not safe_text(receipt.text):
+        if not safe_text(receipt.text) or not is_sha(receipt.blob_id):
             raise Stop("tool_denied")
+        previous = self.session.file if diff else self.session.diff
+        if previous is not None and previous.blob_id != receipt.blob_id:
+            raise Stop("identity_mismatch")
         if isinstance(receipt, Diff):
             if not is_sha(receipt.parent_sha) or receipt.parent_sha == self.scope.head_sha:
                 raise Stop("tool_denied")
             self.session.diff = receipt
             self.evidence += ("E2",)
         else:
-            if not is_sha(receipt.blob_id):
+            if receipt.mode != "100644":
                 raise Stop("tool_denied")
             self.session.file = receipt
             self.evidence += ("E3",)

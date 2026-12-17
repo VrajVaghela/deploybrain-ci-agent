@@ -6,7 +6,8 @@ from hashlib import sha1
 from typing import Callable, Literal, Protocol
 
 from .authority import allowed_source_path, is_sha, safe_text
-from .ports import File, IdentityMismatch, Remaining, Scope
+from .patch import apply_patch
+from .ports import Diff, File, IdentityMismatch, Remaining, Scope
 from .protocol import MAX_BYTES
 
 
@@ -18,8 +19,20 @@ class GitObject:
 
 
 @dataclass(frozen=True)
+class Change:
+    path: str
+    status: str
+    blob_id: str
+    additions: int
+    deletions: int
+    patch: str | None = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Commit(GitObject):
     tree_sha: str
+    parents: tuple[str, ...]
+    changes: tuple[Change, ...] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -100,7 +113,11 @@ class GitHubSource:
     def _head(self, scope: Scope, remaining: Remaining) -> Commit:
         if not allowed_source_path(scope.allowed_path):
             raise ValueError
-        return self._get(scope, "commit", scope.head_sha, remaining)
+        head = self._get(scope, "commit", scope.head_sha, remaining)
+        parent_sha, = head.parents
+        if not is_sha(parent_sha) or parent_sha == head.sha:
+            raise IdentityMismatch
+        return head
 
     def _resolve(self, commit: Commit, remaining: Remaining) -> Entry:
         tree_sha = commit.tree_sha
@@ -131,4 +148,28 @@ class GitHubSource:
 
     def read_file(self, scope: Scope, remaining: Remaining) -> File:
         entry = self._resolve(self._head(scope, remaining), remaining)
-        return File(scope, entry.sha, self._content(scope, entry, remaining))
+        return File(scope, entry.sha, entry.mode, self._content(scope, entry, remaining))
+
+    def read_diff(self, scope: Scope, remaining: Remaining) -> Diff:
+        head = self._head(scope, remaining)
+        change, = head.changes  # Pilot supports exactly one in-place change.
+        if change.path != scope.allowed_path or change.status != "modified" or not change.patch:
+            raise ValueError
+        patch = self._text(change.patch)
+        target = self._resolve(head, remaining)
+        if change.blob_id != target.sha:
+            raise IdentityMismatch
+
+        # Only read_file fetches the head blob and can establish E3. Prove
+        # completeness independently by reconstructing its ID from the parent.
+        parent = self._get(scope, "commit", head.parents[0], remaining)
+        base = self._resolve(parent, remaining)
+        if base.sha == target.sha:
+            raise ValueError
+        original = self._content(scope, base, remaining)
+        reconstructed, hunks = apply_patch(original, patch, change.additions, change.deletions)
+        verify_blob(target, reconstructed.encode("utf-8"))
+        self._text(reconstructed)
+        path = scope.allowed_path
+        text = self._text(f"--- a/{path}\n+++ b/{path}\n{hunks}")
+        return Diff(scope, parent.sha, target.sha, text)

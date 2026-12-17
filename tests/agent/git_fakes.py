@@ -3,26 +3,33 @@
 from dataclasses import replace
 from hashlib import sha1
 
-from deploybrain.agent.github import Blob, Commit, Entry, GitHubSource, Tree
+from deploybrain.agent.github import Blob, Change, Commit, Entry, GitHubSource, Tree
 
-from .fakes import HEAD, SCOPE, SOURCE, scripted
+from .fakes import HEAD, PATCH, PATH, SCOPE, SOURCE, scripted
 
 ROOT, SRC, DISPATCH = ("1" * 40, "2" * 40, "3" * 40)
+PARENT = "b" * 40
+PARENT_ROOT, PARENT_SRC, PARENT_DISPATCH = ("4" * 40, "5" * 40, "6" * 40)
+ORIGINAL = SOURCE.replace("requested < available", "requested <= available")
+HUNKS = PATCH.split("\n", 2)[2].rstrip("\n")
 
 
 class Objects:
     scope = SCOPE
 
-    def __init__(self, content=SOURCE.encode()):
+    def __init__(self, content=SOURCE.encode(), parent=ORIGINAL.encode()):
         self.calls = []
         self.objects = {}
         self.blob_id = self.add_version(HEAD, ROOT, SRC, DISPATCH, content)
+        self.parent_id = self.add_version(PARENT, PARENT_ROOT, PARENT_SRC, PARENT_DISPATCH, parent)
+        self.change = Change(PATH, "modified", self.blob_id, 1, 1, HUNKS)
+        self.alter(HEAD, parents=(PARENT,), changes=(self.change,))
 
     def add_version(self, commit, root, src, dispatch, content):
         size = len(content)
         oid = sha1(b"blob %d\0" % size + content, usedforsecurity=False).hexdigest()
         self.objects.update({
-            commit: Commit(SCOPE, commit, True, root),
+            commit: Commit(SCOPE, commit, True, root, (), ()),
             root: Tree(SCOPE, root, True, (Entry("src", "tree", "040000", src),)),
             src: Tree(SCOPE, src, True, (Entry("dispatch", "tree", "040000", dispatch),)),
             dispatch: Tree(SCOPE, dispatch, True, (
