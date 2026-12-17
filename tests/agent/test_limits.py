@@ -153,3 +153,38 @@ def test_untrusted_usage_is_not_copied_into_events():
     ports = scripted(Reply("end_turn", input_tokens="private"))
     assert investigate(INPUT, ports) == Handoff("no_proposal", ("E1",))
     assert ports.events.steps[0][-1] == Usage(1, None, None)
+
+
+def test_read_failure_preserves_usage_without_recording_untrusted_text():
+    def fail(scope, timeout):
+        raise OSError("private")
+
+    ports = scripted(replace(READ_FILE, input_tokens=128), PROPOSE)
+    ports.source.read_file = fail
+    assert investigate(INPUT, ports) == Handoff("tool_denied", ("E1",))
+    assert len(ports.events.steps) == 1
+    assert ports.events.steps[0][-1] == Usage(1, 128, None)
+    assert ports.events.steps[0][2:4] == ("investigation_stopped", "read_file")
+    assert "private" not in repr(ports.events.steps)
+
+
+def test_a_prefilled_session_cannot_supply_a_missing_read():
+    ports = scripted(READ_DIFF, PROPOSE)
+    ports.session.file = ports.source.file
+    assert investigate(INPUT, ports) == Handoff("session_lost", ())
+    assert not ports.provider.requests and ports.session.file is None
+
+
+def test_clock_regression_between_requests_fails_closed():
+    def first():
+        ports.clock.elapsed = 3
+        return READ_DIFF
+
+    def second():
+        ports.clock.elapsed = 1
+        return READ_FILE
+
+    ports = scripted(first, second, PROPOSE)
+    assert investigate(INPUT, ports) == Handoff("budget_exhausted", ("E1", "E2"))
+    assert len(ports.source.reads) == 1
+    assert len(ports.provider.requests) == 2

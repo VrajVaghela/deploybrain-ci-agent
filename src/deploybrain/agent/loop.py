@@ -47,7 +47,12 @@ class _Investigation:
                 raise Stop("provider_unavailable") from None
 
             self.authority.remaining()
-            if not isinstance(response, Response) or response.scope != self.scope or response.ordinal != ordinal:
+            if (
+                not isinstance(response, Response)
+                or response.scope != self.scope
+                or type(response.ordinal) is not int
+                or response.ordinal != ordinal
+            ):
                 raise Stop("identity_mismatch")
             reply = response.reply
             if isinstance(reply, Reply):
@@ -56,7 +61,10 @@ class _Investigation:
                     usage = Usage(ordinal, *counts)
             try:
                 call = parse_reply(reply, self.scope.allowed_path)
-                if any(call.id == prior.call_id or call.name == prior.tool for prior in self.history):
+                if any(
+                    call.id == prior.call_id or call.name == prior.tool
+                    for prior in self.history
+                ):
                     raise Stop("tool_denied")
             except Stop:
                 self.emit("investigation_stopped", None, "No valid tool request.", start, usage)
@@ -64,10 +72,23 @@ class _Investigation:
 
             if call.new_content is not None:
                 # Missing reads stay missing. Only validation can approve this proposal.
-                self.emit("candidate_received", call.name, "Proposal received for validation.", start, usage)
-                return Candidate(self.scope.allowed_path, call.new_content, self.scope.session_id, self.evidence)
-            self.read(call)
-            self.emit("tool_observed", call.name, "Read completed at the failing commit.", start, usage)
+                self.emit(
+                    "candidate_received", call.name, "Proposal received for validation.", start, usage
+                )
+                return Candidate(
+                    self.scope.allowed_path, call.new_content, self.scope.session_id, self.evidence
+                )
+            try:
+                self.read(call)
+            except Stop as stop:
+                if str(stop) in ("tool_denied", "identity_mismatch"):
+                    self.emit(
+                        "investigation_stopped", call.name, "Read rejected.", start, usage
+                    )
+                raise
+            self.emit(
+                "tool_observed", call.name, "Read completed at the failing commit.", start, usage
+            )
 
         raise Stop("budget_exhausted")
 
@@ -110,6 +131,9 @@ class _Investigation:
 def investigate(input: InvestigationInput, ports: Ports) -> Candidate | Handoff:
     """Call once inside a fresh Session. Only the worker advances incident state."""
     if ports.session.started:
+        return Handoff("session_lost", ())
+    if ports.session.file is not None or ports.session.diff is not None:
+        ports.session.close()
         return Handoff("session_lost", ())
     ports.session.started = True
     run = _Investigation(input, ports)

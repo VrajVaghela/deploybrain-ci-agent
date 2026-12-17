@@ -22,14 +22,20 @@ def safe_text(text: str) -> bool:
 
 def check_input(data: InvestigationInput, scope: Scope) -> None:
     log, attempt = data.log, data.log.attempt
+    expected = Scope(
+        log.incident_id, data.session_id, attempt, log.repo, log.head_sha, data.allowed_path
+    )
+    ids = (attempt.repository_id, attempt.workflow_run_id)
     if (
-        scope != Scope(log.incident_id, data.session_id, attempt, log.repo, log.head_sha, data.allowed_path)
+        scope != expected
         or data.route.incident_id != log.incident_id
         or not all((log.incident_id, log.repo, data.session_id, log.cleaner_version))
-        or not all(re.fullmatch("[0-9]+", n) for n in (attempt.repository_id, attempt.workflow_run_id))
-        or type(attempt.run_attempt) is not int or attempt.run_attempt < 1
+        or not all(isinstance(n, str) and re.fullmatch("[0-9]+", n) for n in ids)
+        or type(attempt.run_attempt) is not int
+        or attempt.run_attempt < 1
         or not is_sha(log.head_sha)
-        or log.evidence_ids != ("E1",) or data.route.evidence_ids != log.evidence_ids
+        or log.evidence_ids != ("E1",)
+        or data.route.evidence_ids != log.evidence_ids
         or not safe_text(log.text)
     ):
         raise Stop("identity_mismatch")
@@ -76,13 +82,14 @@ class Authority:
         if any(type(n) is not int or n <= 0 for n in (limits.max_requests, limits.max_seconds)):
             raise Stop("budget_exhausted")
         self.cap = min(6, limits.max_requests)
-        self.started = self.tick()
-        self.end = self.started + min(45, limits.max_seconds)
+        self.last_tick = -math.inf
+        self.end = self.tick() + min(45, limits.max_seconds)
 
     def tick(self) -> float:
         value = self.ports.clock.monotonic()
-        if not math.isfinite(value):
+        if not math.isfinite(value) or value < self.last_tick:
             raise Stop("budget_exhausted")
+        self.last_tick = value
         return value
 
     def remaining(self) -> float:
@@ -93,6 +100,6 @@ class Authority:
             raise Stop("review_closed")
         tick = self.tick()
         left = min(self.end - tick, (min(self.close, self.deadline) - now).total_seconds())
-        if tick < self.started or left <= 0:
+        if left <= 0:
             raise Stop("budget_exhausted")
         return left
