@@ -1,0 +1,1 @@
+"""Synthetic publication trials."""
