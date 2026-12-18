@@ -1,0 +1,23 @@
+[project]
+name = "deploybrain"
+version = "0.1.0"
+description = "Classifies a failed CI build, investigates it under policy and hands a maintainer a reviewed candidate or a handoff."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "httpx",
+    "boto3",
+    "python-dotenv",
+    # Pinned to the versions the classifier was trained with. A newer
+    # scikit-learn unpickles it with a warning and no guarantee of the same
+    # predictions, which is how the first attempt lost accuracy at serving.
+    "scikit-learn==1.6.1",
+    "lightgbm==4.7.0",
+    "pandas",
+    "pyarrow",
+    "joblib",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
