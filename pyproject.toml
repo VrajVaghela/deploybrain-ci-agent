@@ -9,8 +9,11 @@ dependencies = [
     "httpx",
     "boto3",
     "python-dotenv",
-    "scikit-learn",
-    "lightgbm",
+    # Pinned to the versions the classifier was trained with. A newer
+    # scikit-learn unpickles it with a warning and no guarantee of the same
+    # predictions, which is how the first attempt lost accuracy at serving.
+    "scikit-learn==1.6.1",
+    "lightgbm==4.7.0",
     "pandas",
     "pyarrow",
     "joblib",
