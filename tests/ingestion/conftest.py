@@ -1,9 +1,15 @@
 import hmac
 import json
+import sys
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
+
+# pytest.ini puts src on the path; benchmark/ lives at the repository root.
+ROOT = str(Path(__file__).resolve().parents[2])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 SECRET = "winter-hacks-test-secret"
 SAMPLE = json.loads((Path(__file__).parent / "sample_workflow_run.json").read_text())

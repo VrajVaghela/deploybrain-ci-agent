@@ -4,6 +4,8 @@ import hmac
 import json
 import logging
 import os
+import threading
+from collections import deque
 from dataclasses import dataclass
 from hashlib import sha256
 
@@ -14,6 +16,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from .classify_route import build_route
 from .github_logs import fetch_run_log
 from .preprocessing import build_cleaned_log, extract_error_window
+from .storage import archive_raw_log
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -23,6 +26,37 @@ app = FastAPI(title="DeployBrain ingestion")
 
 FAILED = ("failure", "timed_out")
 SIGNATURE_HEADER = "x-hub-signature-256"
+DELIVERY_HEADER = "x-github-delivery"
+
+
+class Deliveries:
+    """Delivery IDs already accepted. GitHub retries, and a retry is not new work.
+
+    Bounded, because a long-running service must not grow a set forever. One
+    process only: the durable ledger is Track A's next milestone.
+    """
+
+    def __init__(self, capacity: int = 1024):
+        self.capacity = capacity
+        self._seen: set[str] = set()
+        self._order: deque[str] = deque()
+        self._lock = threading.Lock()
+
+    def claim(self, delivery_id: str | None) -> bool:
+        """True the first time a delivery is seen, False on every repeat."""
+        if not delivery_id:
+            return True
+        with self._lock:
+            if delivery_id in self._seen:
+                return False
+            self._seen.add(delivery_id)
+            self._order.append(delivery_id)
+            if len(self._order) > self.capacity:
+                self._seen.discard(self._order.popleft())
+            return True
+
+
+deliveries = Deliveries()
 
 
 def signature_ok(body: bytes, header: str | None) -> bool:
@@ -79,6 +113,12 @@ def collect(run: FailedRun) -> None:
     log = build_cleaned_log(
         run.repository_id, run.workflow_run_id, run.run_attempt, run.repo, run.head_sha, raw,
     )
+    try:
+        logger.info("archived incident_id=%s %s", log.incident_id, archive_raw_log(log.incident_id, raw))
+    except Exception as error:
+        # The archive serves replay, not the investigation. Losing it must not
+        # stop the incident, but it must be visible.
+        logger.error("archive failed: incident_id=%s %s", log.incident_id, type(error).__name__)
     logger.info(
         "cleaned incident_id=%s raw=%d text=%d reduction=%.1f%% failing_path=%s cleaner=%s",
         log.incident_id, len(raw), len(log.text),
@@ -105,6 +145,10 @@ async def webhook(request: Request, tasks: BackgroundTasks) -> dict[str, bool]:
     if not signature_ok(body, request.headers.get(SIGNATURE_HEADER)):
         logger.warning("delivery rejected: signature did not verify")
         raise HTTPException(status_code=401, detail="invalid signature")
+    delivery_id = request.headers.get(DELIVERY_HEADER)
+    if not deliveries.claim(delivery_id):
+        logger.info("delivery %s already handled", delivery_id)
+        return {"duplicate": True}
     try:
         payload = json.loads(body)
     except ValueError:

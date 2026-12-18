@@ -1,0 +1,390 @@
+﻿2026-12-18T11:55:58.4428391Z Current runner version: '2.338.2'
+2026-12-18T11:55:58.4449327Z ##[group]Runner Image Provisioner
+2026-12-18T11:55:58.4449873Z Hosted Compute Agent
+2026-12-18T11:55:58.4450265Z Version: 20261207.648
+2026-12-18T11:55:58.4450631Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-18T11:55:58.4451030Z Build Date: 2026-12-07T12:11:09Z
+2026-12-18T11:55:58.4451466Z Worker ID: {350f25f7-100c-4a4a-bf21-48cebfed93b2}
+2026-12-18T11:55:58.4451921Z Region: westus2
+2026-12-18T11:55:58.4452268Z Cloud: Azure
+2026-12-18T11:55:58.4452581Z ##[endgroup]
+2026-12-18T11:55:58.4453300Z ##[group]Operating System
+2026-12-18T11:55:58.4453697Z Ubuntu
+2026-12-18T11:55:58.4454027Z 26.04.1
+2026-12-18T11:55:58.4454342Z LTS
+2026-12-18T11:55:58.4454651Z ##[endgroup]
+2026-12-18T11:55:58.4455167Z ##[group]Runner Image
+2026-12-18T11:55:58.4455610Z Image: ubuntu-26.04
+2026-12-18T11:55:58.4455966Z Version: 20261214.36.1
+2026-12-18T11:55:58.4456682Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-18T11:55:58.4457493Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-18T11:55:58.4458074Z ##[endgroup]
+2026-12-18T11:55:58.4458758Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T11:55:58.4460127Z Contents: read
+2026-12-18T11:55:58.4460463Z Metadata: read
+2026-12-18T11:55:58.4461015Z Packages: read
+2026-12-18T11:55:58.4461376Z ##[endgroup]
+2026-12-18T11:55:58.4462598Z Secret source: Actions
+2026-12-18T11:55:58.4463172Z Cache mode: write
+2026-12-18T11:55:58.4463550Z Prepare workflow directory
+2026-12-18T11:55:58.4655825Z Prepare all required actions
+2026-12-18T11:55:58.4697158Z Getting action download info
+2026-12-18T11:55:58.8701949Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-18T11:55:58.9855961Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-18T11:55:59.1549585Z Complete job name: check
+2026-12-18T11:55:59.2036108Z ##[group]Run actions/checkout@v4
+2026-12-18T11:55:59.2036505Z with:
+2026-12-18T11:55:59.2036767Z   repository: OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2038788Z   token: ***
+2026-12-18T11:55:59.2039024Z   ssh-strict: true
+2026-12-18T11:55:59.2039261Z   ssh-user: git
+2026-12-18T11:55:59.2039503Z   persist-credentials: true
+2026-12-18T11:55:59.2039764Z   clean: true
+2026-12-18T11:55:59.2040001Z   sparse-checkout-cone-mode: true
+2026-12-18T11:55:59.2040274Z   fetch-depth: 1
+2026-12-18T11:55:59.2040505Z   fetch-tags: false
+2026-12-18T11:55:59.2040748Z   show-progress: true
+2026-12-18T11:55:59.2040987Z   lfs: false
+2026-12-18T11:55:59.2041208Z   submodules: false
+2026-12-18T11:55:59.2041450Z   set-safe-directory: true
+2026-12-18T11:55:59.2041724Z   allow-unsafe-pr-checkout: false
+2026-12-18T11:55:59.2042060Z ##[endgroup]
+2026-12-18T11:55:59.2702844Z Syncing repository: OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2704249Z ##[group]Getting Git version info
+2026-12-18T11:55:59.2705200Z Working directory is '/home/runner/work/deploybrain-test-app/deploybrain-test-app'
+2026-12-18T11:55:59.2728314Z [command]/usr/bin/git version
+2026-12-18T11:55:59.2760639Z git version 2.56.1
+2026-12-18T11:55:59.2771753Z ##[endgroup]
+2026-12-18T11:55:59.2780985Z Temporarily overriding HOME='/home/runner/work/_temp/066a41d3-387b-489e-97a1-815526d06b22' before making global git config changes
+2026-12-18T11:55:59.2782203Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T11:55:59.2783409Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:55:59.2833268Z Deleting the contents of '/home/runner/work/deploybrain-test-app/deploybrain-test-app'
+2026-12-18T11:55:59.2835270Z ##[group]Initializing the repository
+2026-12-18T11:55:59.2838206Z [command]/usr/bin/git init /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:55:59.2927564Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-18T11:55:59.2928920Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-18T11:55:59.2929706Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-18T11:55:59.2930331Z hint: call:
+2026-12-18T11:55:59.2930986Z hint:
+2026-12-18T11:55:59.2931428Z hint: 	git config --global init.defaultBranch <name>
+2026-12-18T11:55:59.2931960Z hint:
+2026-12-18T11:55:59.2932446Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-18T11:55:59.2933227Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-18T11:55:59.2933854Z hint:
+2026-12-18T11:55:59.2934211Z hint: 	git branch -m <name>
+2026-12-18T11:55:59.2934633Z hint:
+2026-12-18T11:55:59.2935318Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-18T11:55:59.2941417Z Initialized empty Git repository in /home/runner/work/deploybrain-test-app/deploybrain-test-app/.git/
+2026-12-18T11:55:59.2949415Z [command]/usr/bin/git remote add origin https://github.com/OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2993044Z ##[endgroup]
+2026-12-18T11:55:59.2993759Z ##[group]Disabling automatic garbage collection
+2026-12-18T11:55:59.2995882Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-18T11:55:59.3022254Z ##[endgroup]
+2026-12-18T11:55:59.3022877Z ##[group]Setting up auth
+2026-12-18T11:55:59.3026693Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T11:55:59.3059478Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T11:55:59.3428480Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T11:55:59.3455080Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T11:55:59.3663986Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T11:55:59.3690508Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T11:55:59.3896315Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-18T11:55:59.3927299Z ##[endgroup]
+2026-12-18T11:55:59.3927939Z ##[group]Fetching the repository
+2026-12-18T11:55:59.3933928Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a6ef7a7f177f3d991cb8797d38a5f1925510c92f:refs/remotes/origin/main
+2026-12-18T11:55:59.6232667Z From https://github.com/OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.6233254Z  * [new ref]         a6ef7a7f177f3d991cb8797d38a5f1925510c92f -> origin/main
+2026-12-18T11:55:59.6236421Z ##[endgroup]
+2026-12-18T11:55:59.6237019Z ##[group]Determining the checkout info
+2026-12-18T11:55:59.6238200Z ##[endgroup]
+2026-12-18T11:55:59.6242141Z [command]/usr/bin/git sparse-checkout disable
+2026-12-18T11:55:59.6281372Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-18T11:55:59.6305552Z ##[group]Checking out the ref
+2026-12-18T11:55:59.6308855Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-18T11:55:59.6363674Z Switched to a new branch 'main'
+2026-12-18T11:55:59.6367830Z branch 'main' set up to track 'origin/main'.
+2026-12-18T11:55:59.6371545Z ##[endgroup]
+2026-12-18T11:55:59.6402826Z [command]/usr/bin/git log -1 --format=%H
+2026-12-18T11:55:59.6421334Z a6ef7a7f177f3d991cb8797d38a5f1925510c92f
+2026-12-18T11:55:59.6608487Z ##[group]Run actions/setup-python@v5
+2026-12-18T11:55:59.6608783Z with:
+2026-12-18T11:55:59.6609011Z   python-version: 3.12
+2026-12-18T11:55:59.6609259Z   check-latest: false
+2026-12-18T11:55:59.6611151Z   token: ***
+2026-12-18T11:55:59.6611540Z   update-environment: true
+2026-12-18T11:55:59.6611808Z   allow-prereleases: false
+2026-12-18T11:55:59.6612061Z   freethreaded: false
+2026-12-18T11:55:59.6612305Z ##[endgroup]
+2026-12-18T11:55:59.7421133Z ##[group]Installed versions
+2026-12-18T11:55:59.7498339Z (node:2579) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T11:55:59.7499251Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T11:55:59.7499668Z Successfully set up CPython (3.12.16)
+2026-12-18T11:55:59.7500139Z ##[endgroup]
+2026-12-18T11:55:59.7594159Z ##[group]Run pip install pytest
+2026-12-18T11:55:59.7594506Z [36;1mpip install pytest[0m
+2026-12-18T11:55:59.7637184Z shell: /usr/bin/bash -e {0}
+2026-12-18T11:55:59.7637467Z env:
+2026-12-18T11:55:59.7637748Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7638183Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-18T11:55:59.7638618Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639004Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639397Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639795Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-18T11:55:59.7640131Z ##[endgroup]
+2026-12-18T11:56:02.3160386Z Collecting pytest
+2026-12-18T11:56:02.3506093Z   Downloading pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+2026-12-18T11:56:02.3623554Z Collecting iniconfig>=2 (from pytest)
+2026-12-18T11:56:02.3691244Z   Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+2026-12-18T11:56:02.3815724Z Collecting packaging>=24 (from pytest)
+2026-12-18T11:56:02.3890071Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+2026-12-18T11:56:02.4000239Z Collecting pluggy<2,>=1.6 (from pytest)
+2026-12-18T11:56:02.4063095Z   Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+2026-12-18T11:56:02.4202821Z Collecting pygments>=2.15 (from pytest)
+2026-12-18T11:56:02.4267949Z   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+2026-12-18T11:56:02.4354653Z Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+2026-12-18T11:56:02.4600389Z Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+2026-12-18T11:56:02.4676147Z Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+2026-12-18T11:56:02.4751529Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+2026-12-18T11:56:02.4832794Z Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+2026-12-18T11:56:02.5036149Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 84.1 MB/s  0:00:00
+2026-12-18T11:56:02.6701467Z Installing collected packages: pygments, pluggy, packaging, iniconfig, pytest
+2026-12-18T11:56:03.7801826Z 
+2026-12-18T11:56:03.7809551Z Successfully installed iniconfig-2.3.1 packaging-26.4 pluggy-1.7.0 pygments-2.21.0 pytest-9.2.0
+2026-12-18T11:56:03.8198173Z ##[group]Run cat > broken.py <<'EOF'
+2026-12-18T11:56:03.8198557Z [36;1mcat > broken.py <<'EOF'[0m
+2026-12-18T11:56:03.8198813Z [36;1mdef add(a, b)[0m
+2026-12-18T11:56:03.8199049Z [36;1m    return a + b[0m
+2026-12-18T11:56:03.8199273Z [36;1mEOF[0m
+2026-12-18T11:56:03.8199530Z [36;1mpython -m py_compile broken.py[0m
+2026-12-18T11:56:03.8231491Z shell: /usr/bin/bash -e {0}
+2026-12-18T11:56:03.8231659Z env:
+2026-12-18T11:56:03.8231841Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232102Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-18T11:56:03.8232376Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232617Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232901Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8233138Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-18T11:56:03.8233369Z ##[endgroup]
+2026-12-18T11:56:03.8508384Z   File "broken.py", line 1
+2026-12-18T11:56:03.8508830Z     def add(a, b)
+2026-12-18T11:56:03.8508983Z                  ^
+2026-12-18T11:56:03.8509139Z SyntaxError: expected ':'
+2026-12-18T11:56:03.8543382Z ##[error]Process completed with exit code 1.
+2026-12-18T11:56:03.8704553Z Post job cleanup.
+2026-12-18T11:56:03.9229455Z [command]/usr/bin/git version
+2026-12-18T11:56:03.9261059Z git version 2.56.1
+2026-12-18T11:56:03.9282266Z Temporarily overriding HOME='/home/runner/work/_temp/f56dd55b-cd9b-44a3-a193-ab6344eba30e' before making global git config changes
+2026-12-18T11:56:03.9283079Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T11:56:03.9284765Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:56:03.9323552Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T11:56:03.9343654Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T11:56:03.9660098Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T11:56:03.9682466Z http.https://github.com/.extraheader
+2026-12-18T11:56:03.9691654Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T11:56:03.9807768Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T11:56:04.0047229Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T11:56:04.0072256Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T11:56:04.0375272Z Cleaning up orphan processes
+2026-12-18T11:56:04.0650927Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
+﻿2026-12-18T11:56:03.8704543Z Post job cleanup.
+2026-12-18T11:56:03.9229400Z [command]/usr/bin/git version
+2026-12-18T11:56:03.9261050Z git version 2.56.1
+2026-12-18T11:56:03.9282260Z Temporarily overriding HOME='/home/runner/work/_temp/f56dd55b-cd9b-44a3-a193-ab6344eba30e' before making global git config changes
+2026-12-18T11:56:03.9283075Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T11:56:03.9284752Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:56:03.9323533Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T11:56:03.9343640Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T11:56:03.9659961Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T11:56:03.9682442Z http.https://github.com/.extraheader
+2026-12-18T11:56:03.9691635Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T11:56:03.9807745Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T11:56:04.0047158Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T11:56:04.0072222Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+
+﻿2026-12-18T11:56:04.0375254Z Cleaning up orphan processes
+2026-12-18T11:56:04.0650907Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
+﻿2026-12-18T11:55:58.4427825Z Current runner version: '2.338.2'
+2026-12-18T11:55:58.4449309Z ##[group]Runner Image Provisioner
+2026-12-18T11:55:58.4449871Z Hosted Compute Agent
+2026-12-18T11:55:58.4450264Z Version: 20261207.648
+2026-12-18T11:55:58.4450629Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-18T11:55:58.4451028Z Build Date: 2026-12-07T12:11:09Z
+2026-12-18T11:55:58.4451463Z Worker ID: {350f25f7-100c-4a4a-bf21-48cebfed93b2}
+2026-12-18T11:55:58.4451919Z Region: westus2
+2026-12-18T11:55:58.4452267Z Cloud: Azure
+2026-12-18T11:55:58.4452580Z ##[endgroup]
+2026-12-18T11:55:58.4453298Z ##[group]Operating System
+2026-12-18T11:55:58.4453695Z Ubuntu
+2026-12-18T11:55:58.4454025Z 26.04.1
+2026-12-18T11:55:58.4454340Z LTS
+2026-12-18T11:55:58.4454650Z ##[endgroup]
+2026-12-18T11:55:58.4455164Z ##[group]Runner Image
+2026-12-18T11:55:58.4455583Z Image: ubuntu-26.04
+2026-12-18T11:55:58.4455964Z Version: 20261214.36.1
+2026-12-18T11:55:58.4456560Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-18T11:55:58.4457491Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-18T11:55:58.4458072Z ##[endgroup]
+2026-12-18T11:55:58.4458756Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T11:55:58.4460121Z Contents: read
+2026-12-18T11:55:58.4460461Z Metadata: read
+2026-12-18T11:55:58.4461014Z Packages: read
+2026-12-18T11:55:58.4461375Z ##[endgroup]
+2026-12-18T11:55:58.4462595Z Secret source: Actions
+2026-12-18T11:55:58.4463170Z Cache mode: write
+2026-12-18T11:55:58.4463549Z Prepare workflow directory
+2026-12-18T11:55:58.4655810Z Prepare all required actions
+2026-12-18T11:55:58.4697140Z Getting action download info
+2026-12-18T11:55:58.8701903Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-18T11:55:58.9855936Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-18T11:55:59.1549553Z Complete job name: check
+
+﻿2026-12-18T11:55:59.2036087Z ##[group]Run actions/checkout@v4
+2026-12-18T11:55:59.2036502Z with:
+2026-12-18T11:55:59.2036764Z   repository: OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2038785Z   token: ***
+2026-12-18T11:55:59.2039017Z   ssh-strict: true
+2026-12-18T11:55:59.2039258Z   ssh-user: git
+2026-12-18T11:55:59.2039501Z   persist-credentials: true
+2026-12-18T11:55:59.2039762Z   clean: true
+2026-12-18T11:55:59.2039999Z   sparse-checkout-cone-mode: true
+2026-12-18T11:55:59.2040272Z   fetch-depth: 1
+2026-12-18T11:55:59.2040503Z   fetch-tags: false
+2026-12-18T11:55:59.2040746Z   show-progress: true
+2026-12-18T11:55:59.2040985Z   lfs: false
+2026-12-18T11:55:59.2041206Z   submodules: false
+2026-12-18T11:55:59.2041449Z   set-safe-directory: true
+2026-12-18T11:55:59.2041717Z   allow-unsafe-pr-checkout: false
+2026-12-18T11:55:59.2042058Z ##[endgroup]
+2026-12-18T11:55:59.2702782Z Syncing repository: OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2704243Z ##[group]Getting Git version info
+2026-12-18T11:55:59.2705111Z Working directory is '/home/runner/work/deploybrain-test-app/deploybrain-test-app'
+2026-12-18T11:55:59.2728306Z [command]/usr/bin/git version
+2026-12-18T11:55:59.2760632Z git version 2.56.1
+2026-12-18T11:55:59.2771748Z ##[endgroup]
+2026-12-18T11:55:59.2780974Z Temporarily overriding HOME='/home/runner/work/_temp/066a41d3-387b-489e-97a1-815526d06b22' before making global git config changes
+2026-12-18T11:55:59.2782199Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T11:55:59.2783398Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:55:59.2833249Z Deleting the contents of '/home/runner/work/deploybrain-test-app/deploybrain-test-app'
+2026-12-18T11:55:59.2835266Z ##[group]Initializing the repository
+2026-12-18T11:55:59.2838201Z [command]/usr/bin/git init /home/runner/work/deploybrain-test-app/deploybrain-test-app
+2026-12-18T11:55:59.2927490Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-18T11:55:59.2928914Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-18T11:55:59.2929703Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-18T11:55:59.2930328Z hint: call:
+2026-12-18T11:55:59.2930983Z hint:
+2026-12-18T11:55:59.2931425Z hint: 	git config --global init.defaultBranch <name>
+2026-12-18T11:55:59.2931958Z hint:
+2026-12-18T11:55:59.2932443Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-18T11:55:59.2933224Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-18T11:55:59.2933852Z hint:
+2026-12-18T11:55:59.2934209Z hint: 	git branch -m <name>
+2026-12-18T11:55:59.2934630Z hint:
+2026-12-18T11:55:59.2935315Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-18T11:55:59.2941401Z Initialized empty Git repository in /home/runner/work/deploybrain-test-app/deploybrain-test-app/.git/
+2026-12-18T11:55:59.2949394Z [command]/usr/bin/git remote add origin https://github.com/OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.2993026Z ##[endgroup]
+2026-12-18T11:55:59.2993755Z ##[group]Disabling automatic garbage collection
+2026-12-18T11:55:59.2995878Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-18T11:55:59.3022244Z ##[endgroup]
+2026-12-18T11:55:59.3022874Z ##[group]Setting up auth
+2026-12-18T11:55:59.3026689Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T11:55:59.3059464Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T11:55:59.3428374Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T11:55:59.3454532Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T11:55:59.3663944Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T11:55:59.3690488Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T11:55:59.3896296Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-18T11:55:59.3927279Z ##[endgroup]
+2026-12-18T11:55:59.3927935Z ##[group]Fetching the repository
+2026-12-18T11:55:59.3933911Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a6ef7a7f177f3d991cb8797d38a5f1925510c92f:refs/remotes/origin/main
+2026-12-18T11:55:59.6232604Z From https://github.com/OmSikawat/deploybrain-test-app
+2026-12-18T11:55:59.6233251Z  * [new ref]         a6ef7a7f177f3d991cb8797d38a5f1925510c92f -> origin/main
+2026-12-18T11:55:59.6236361Z ##[endgroup]
+2026-12-18T11:55:59.6237017Z ##[group]Determining the checkout info
+2026-12-18T11:55:59.6238197Z ##[endgroup]
+2026-12-18T11:55:59.6242138Z [command]/usr/bin/git sparse-checkout disable
+2026-12-18T11:55:59.6281350Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-18T11:55:59.6305533Z ##[group]Checking out the ref
+2026-12-18T11:55:59.6308836Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-18T11:55:59.6363650Z Switched to a new branch 'main'
+2026-12-18T11:55:59.6367821Z branch 'main' set up to track 'origin/main'.
+2026-12-18T11:55:59.6371523Z ##[endgroup]
+2026-12-18T11:55:59.6402803Z [command]/usr/bin/git log -1 --format=%H
+2026-12-18T11:55:59.6421317Z a6ef7a7f177f3d991cb8797d38a5f1925510c92f
+
+﻿2026-12-18T11:55:59.6608475Z ##[group]Run actions/setup-python@v5
+2026-12-18T11:55:59.6608780Z with:
+2026-12-18T11:55:59.6609009Z   python-version: 3.12
+2026-12-18T11:55:59.6609257Z   check-latest: false
+2026-12-18T11:55:59.6611149Z   token: ***
+2026-12-18T11:55:59.6611538Z   update-environment: true
+2026-12-18T11:55:59.6611806Z   allow-prereleases: false
+2026-12-18T11:55:59.6612060Z   freethreaded: false
+2026-12-18T11:55:59.6612303Z ##[endgroup]
+2026-12-18T11:55:59.7421074Z ##[group]Installed versions
+2026-12-18T11:55:59.7498319Z (node:2579) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T11:55:59.7499249Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T11:55:59.7499666Z Successfully set up CPython (3.12.16)
+2026-12-18T11:55:59.7500137Z ##[endgroup]
+
+﻿2026-12-18T11:55:59.7594135Z ##[group]Run pip install pytest
+2026-12-18T11:55:59.7594503Z [36;1mpip install pytest[0m
+2026-12-18T11:55:59.7637172Z shell: /usr/bin/bash -e {0}
+2026-12-18T11:55:59.7637465Z env:
+2026-12-18T11:55:59.7637745Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7638181Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-18T11:55:59.7638615Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639002Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639395Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:55:59.7639793Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-18T11:55:59.7640129Z ##[endgroup]
+2026-12-18T11:56:02.3160257Z Collecting pytest
+2026-12-18T11:56:02.3506074Z   Downloading pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+2026-12-18T11:56:02.3623549Z Collecting iniconfig>=2 (from pytest)
+2026-12-18T11:56:02.3691102Z   Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+2026-12-18T11:56:02.3815720Z Collecting packaging>=24 (from pytest)
+2026-12-18T11:56:02.3890042Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+2026-12-18T11:56:02.4000211Z Collecting pluggy<2,>=1.6 (from pytest)
+2026-12-18T11:56:02.4063073Z   Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+2026-12-18T11:56:02.4202797Z Collecting pygments>=2.15 (from pytest)
+2026-12-18T11:56:02.4267926Z   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+2026-12-18T11:56:02.4354633Z Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+2026-12-18T11:56:02.4600362Z Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+2026-12-18T11:56:02.4676141Z Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+2026-12-18T11:56:02.4751525Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+2026-12-18T11:56:02.4832780Z Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+2026-12-18T11:56:02.5036096Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 84.1 MB/s  0:00:00
+2026-12-18T11:56:02.6701408Z Installing collected packages: pygments, pluggy, packaging, iniconfig, pytest
+2026-12-18T11:56:03.7801747Z 
+2026-12-18T11:56:03.7809532Z Successfully installed iniconfig-2.3.1 packaging-26.4 pluggy-1.7.0 pygments-2.21.0 pytest-9.2.0
+
+﻿2026-12-18T11:56:03.8198151Z ##[group]Run cat > broken.py <<'EOF'
+2026-12-18T11:56:03.8198554Z [36;1mcat > broken.py <<'EOF'[0m
+2026-12-18T11:56:03.8198810Z [36;1mdef add(a, b)[0m
+2026-12-18T11:56:03.8199047Z [36;1m    return a + b[0m
+2026-12-18T11:56:03.8199271Z [36;1mEOF[0m
+2026-12-18T11:56:03.8199526Z [36;1mpython -m py_compile broken.py[0m
+2026-12-18T11:56:03.8231486Z shell: /usr/bin/bash -e {0}
+2026-12-18T11:56:03.8231657Z env:
+2026-12-18T11:56:03.8231839Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232100Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-18T11:56:03.8232374Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232612Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8232898Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-18T11:56:03.8233136Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-18T11:56:03.8233337Z ##[endgroup]
+2026-12-18T11:56:03.8508359Z   File "broken.py", line 1
+2026-12-18T11:56:03.8508828Z     def add(a, b)
+2026-12-18T11:56:03.8508982Z                  ^
+2026-12-18T11:56:03.8509137Z SyntaxError: expected ':'
+2026-12-18T11:56:03.8543368Z ##[error]Process completed with exit code 1.
+
+2026-12-18T11:55:52.4840000Z Evaluating check.if
+2026-12-18T11:55:52.4840000Z Evaluating: success()
+2026-12-18T11:55:52.4840000Z Result: true
+2026-12-18T11:55:52.6940000Z Requested labels: ubuntu-latest
+2026-12-18T11:55:52.6940000Z Job defined at: OmSikawat/deploybrain-test-app/.github/workflows/break-03-syntax.yml@refs/heads/main
+2026-12-18T11:55:52.6940000Z Waiting for a runner to pick up this job...
+2026-12-18T11:55:52.8810000Z Job is waiting for a hosted runner to come online.
+2026-12-18T11:55:52.8810000Z Job is about to start running on the hosted runner: GitHub Actions 1000000265
