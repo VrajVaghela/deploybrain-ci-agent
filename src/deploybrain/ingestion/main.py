@@ -11,24 +11,24 @@ from hashlib import sha256
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 
 from .classify_route import build_route
 from .github_logs import fetch_run_log
 from .preprocessing import build_cleaned_log, extract_error_window
 from .storage import archive_raw_log
 
-from deploybrain.observability.api import router as observability_router
-from deploybrain.observability.schema import create_schema
-from deploybrain.observability.store import Store
-from deploybrain.observability.wiring import observe_ingest, observe_route
-
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("deploybrain.ingestion")
 
 app = FastAPI(title="DeployBrain ingestion")
-app.include_router(observability_router)
+try:
+    from deploybrain.observability.api import router as observability_router
+except ImportError:
+    logger.info("observability extra not installed; /api/v1 not mounted")
+else:
+    app.include_router(observability_router)
 
 FAILED = ("failure", "timed_out")
 SIGNATURE_HEADER = "x-hub-signature-256"
@@ -142,14 +142,20 @@ def collect(run: FailedRun) -> None:
         route.incident_id, route.category, route.confidence, route.eligible, route.reason,
     )
     if os.environ.get("DATABASE_URL"):
-        store = Store.from_env()
         try:
-            create_schema(store.engine)
-            eff_delivery = f"run-{log.incident_id}"
-            observe_ingest(store, eff_delivery, b"", log, s3_key, raw)
-            observe_route(store, route)
-        finally:
-            store.engine.dispose()
+            from deploybrain.observability.schema import create_schema
+            from deploybrain.observability.store import Store
+            from deploybrain.observability.wiring import observe_ingest, observe_route
+
+            store = Store.from_env()
+            try:
+                create_schema(store.engine)
+                observe_ingest(store, f"run-{log.incident_id}", b"", log, s3_key, raw)
+                observe_route(store, route)
+            finally:
+                store.engine.dispose()
+        except Exception as error:
+            logger.error("observability write failed incident_id=%s: %s", log.incident_id, error)
 
 
 @app.get("/health")
@@ -157,8 +163,11 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/webhook")
-async def webhook(request: Request, tasks: BackgroundTasks) -> dict[str, bool]:
+@app.post("/webhooks/github", status_code=202)
+@app.post("/webhook", status_code=202)
+async def webhook(
+    request: Request, response: Response, tasks: BackgroundTasks
+) -> dict[str, bool]:
     # The signature covers these exact bytes and is checked before they are parsed.
     body = await request.body()
     if not signature_ok(body, request.headers.get(SIGNATURE_HEADER)):
@@ -167,6 +176,7 @@ async def webhook(request: Request, tasks: BackgroundTasks) -> dict[str, bool]:
     delivery_id = request.headers.get(DELIVERY_HEADER)
     if not deliveries.claim(delivery_id):
         logger.info("delivery %s already handled", delivery_id)
+        response.status_code = 200
         return {"duplicate": True}
     try:
         payload = json.loads(body)

@@ -17,8 +17,6 @@ services:
       # Inherit it only when supplied, so LocalStack can also run on its own.
       POSTGRES_PASSWORD:
       POSTGRES_DB: ${POSTGRES_DB:-deploybrain}
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -26,7 +24,7 @@ services:
     build: .
     command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-deploybrain}@postgres:5432/${POSTGRES_DB:-deploybrain}}
       PGPASSWORD: ${POSTGRES_PASSWORD-}
