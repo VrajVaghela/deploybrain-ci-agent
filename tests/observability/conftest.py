@@ -17,11 +17,15 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "perf: performance budget checks")
 
 
-def _enable_sqlite_fks(engine: Engine) -> None:
+def _enable_sqlite_fks(engine: Engine, *, wal: bool = False) -> None:
     @event.listens_for(engine, "connect")
-    def _set_fk_pragma(dbapi_conn, _connection_record) -> None:
+    def _set_sqlite_pragmas(dbapi_conn, _connection_record) -> None:
         cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        if wal:
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
 
@@ -45,7 +49,7 @@ def engine() -> Iterator[Engine]:
 def file_engine(tmp_path) -> Iterator[Engine]:
     db_path = tmp_path / "ledger.db"
     eng = create_engine(f"sqlite+pysqlite:///{db_path}", future=True)
-    _enable_sqlite_fks(eng)
+    _enable_sqlite_fks(eng, wal=True)
     create_schema(eng)
     try:
         yield eng

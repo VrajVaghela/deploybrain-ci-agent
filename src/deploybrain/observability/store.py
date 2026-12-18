@@ -9,9 +9,9 @@ from typing import Literal
 from sqlalchemy import Engine, create_engine, event, func, select
 from sqlalchemy.exc import IntegrityError
 
-from deploybrain.contracts import AttemptKey, CleanedLog, Route
+from deploybrain.contracts import AttemptKey, CleanedLog, Handoff, Route, Validation
 
-from .schema import create_schema, deliveries, incidents, routes, transitions
+from .schema import checks, create_schema, deliveries, incidents, routes, transitions, validations
 from .states import TERMINAL, IllegalTransition, check_transition
 from .states import next_action as derive_next_action
 
@@ -44,10 +44,16 @@ def _now() -> datetime:
 def _make_engine(url: str) -> Engine:
     eng = create_engine(url, future=True)
     if url.startswith("sqlite"):
+        is_memory = ":memory:" in url
+
         @event.listens_for(eng, "connect")
-        def _set_fk_pragma(dbapi_conn, _connection_record) -> None:
+        def _set_sqlite_pragmas(dbapi_conn, _connection_record) -> None:
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            if not is_memory:
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+                cursor.execute("PRAGMA busy_timeout=5000")
             cursor.close()
     return eng
 
@@ -328,6 +334,64 @@ class Store:
                     .where(routes.c.incident_id == route.incident_id)
                     .values(**values)
                 )
+
+    def record_validation(self, incident_id: str, validation: Validation) -> None:
+        """Persist validation summary and ordered checks; suppress diff unless preview_only."""
+        safe_diff = validation.safe_diff if validation.reason == "preview_only" else None
+        val_values = {
+            "reason": validation.reason,
+            "policy_version": validation.policy_version,
+            "candidate_digest": validation.candidate_digest,
+            "safe_diff": safe_diff,
+            "added": validation.added,
+            "removed": validation.removed,
+            "hunks": validation.hunks,
+            "ci": validation.ci,
+        }
+        with self.engine.begin() as conn:
+            inc = conn.execute(
+                select(incidents.c.incident_id).where(incidents.c.incident_id == incident_id)
+            ).first()
+            if inc is None:
+                raise UnknownIncident(f"unknown incident_id={incident_id}")
+
+            existing = conn.execute(
+                select(validations.c.incident_id).where(validations.c.incident_id == incident_id)
+            ).first()
+            if existing is None:
+                conn.execute(validations.insert().values(incident_id=incident_id, **val_values))
+            else:
+                conn.execute(
+                    validations.update()
+                    .where(validations.c.incident_id == incident_id)
+                    .values(**val_values)
+                )
+
+            conn.execute(checks.delete().where(checks.c.incident_id == incident_id))
+            if validation.checks:
+                conn.execute(
+                    checks.insert(),
+                    [
+                        {
+                            "incident_id": incident_id,
+                            "ordinal": idx,
+                            "code": chk.code,
+                            "result": chk.result,
+                            "summary": chk.summary[:500],
+                        }
+                        for idx, chk in enumerate(validation.checks, start=1)
+                    ],
+                )
+
+    def record_handoff(
+        self,
+        incident_id: str,
+        handoff: Handoff,
+        *,
+        at: datetime | None = None,
+    ) -> None:
+        """Transition an incident to needs_review with the handoff reason."""
+        self.transition(incident_id, "needs_review", reason=handoff.reason, at=at)
 
 
 def _main(argv: list[str] | None = None) -> int:

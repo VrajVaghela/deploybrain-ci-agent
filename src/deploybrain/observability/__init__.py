@@ -1,6 +1,6 @@
 """Track D observability package public API."""
 
-from .events import MemoryEvents, RecordedStep
+from .events import LedgerEvents, MemoryEvents, RecordedStep
 from .schema import SCHEMA_VERSION, create_schema
 from .states import ALLOWED, TERMINAL, IllegalTransition, State, can_transition, next_action
 from .store import DeliveryConflict, Store, UnknownIncident
@@ -11,6 +11,7 @@ __all__ = [
     "TERMINAL",
     "DeliveryConflict",
     "IllegalTransition",
+    "LedgerEvents",
     "MemoryEvents",
     "RecordedStep",
     "State",
