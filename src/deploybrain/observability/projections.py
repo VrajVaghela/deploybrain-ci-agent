@@ -156,6 +156,7 @@ class TriageItem:
 class TelemetrySummary:
     namespace: str
     n: int
+    n_cost_known: int
     e2e_p50_ms: float | str
     e2e_p95_ms: float | str
     stage_p50_ms: dict[str, float | str]
@@ -165,6 +166,7 @@ class TelemetrySummary:
     mean_cost_nanos: float | None
     total_cost_nanos: int | None
     unknown_cost_count: int
+    last_published_at: datetime | None
 
 
 def to_json_dict(obj: Any) -> Any:
@@ -472,23 +474,71 @@ def triage_queue(store: Store, *, limit: int = 200) -> list[TriageItem]:
 
 
 def telemetry_summary(store: Store, *, namespace: str = "live") -> TelemetrySummary:
-    """Stub summary returning N/A values until P4 wires percentile and cost aggregation."""
+    """Aggregate latency percentiles, tokens, and known/unknown costs per namespace."""
+    from .telemetry import percentile
+
     with store.engine.connect() as conn:
-        count = conn.execute(
-            select(func.count())
-            .select_from(incidents)
+        rows = conn.execute(
+            select(
+                telemetry.c.e2e_ms,
+                telemetry.c.stage_ms,
+                telemetry.c.input_tokens,
+                telemetry.c.output_tokens,
+                telemetry.c.cost_nanos,
+                telemetry.c.published_at,
+            )
+            .select_from(
+                incidents.join(telemetry, incidents.c.incident_id == telemetry.c.incident_id)
+            )
             .where(incidents.c.namespace == namespace)
-        ).scalar_one()
+        ).all()
+
+    n = len(rows)
+    if n == 0:
+        return TelemetrySummary(
+            namespace=namespace,
+            n=0,
+            n_cost_known=0,
+            e2e_p50_ms="N/A",
+            e2e_p95_ms="N/A",
+            stage_p50_ms={},
+            stage_p95_ms={},
+            mean_input_tokens="N/A",
+            mean_output_tokens="N/A",
+            mean_cost_nanos=None,
+            total_cost_nanos=None,
+            unknown_cost_count=0,
+            last_published_at=None,
+        )
+
+    e2e_vals = [r.e2e_ms for r in rows if r.e2e_ms is not None]
+    e2e_p50 = percentile(e2e_vals, 0.50)
+    e2e_p95 = percentile(e2e_vals, 0.95)
+
+    stage_buckets: dict[str, list[int]] = {}
+    for r in rows:
+        for stage, ms in (r.stage_ms or {}).items():
+            stage_buckets.setdefault(stage, []).append(int(ms))
+    stage_p50 = {s: percentile(vals, 0.50) or "N/A" for s, vals in stage_buckets.items()}
+    stage_p95 = {s: percentile(vals, 0.95) or "N/A" for s, vals in stage_buckets.items()}
+
+    in_vals = [r.input_tokens for r in rows if r.input_tokens is not None]
+    out_vals = [r.output_tokens for r in rows if r.output_tokens is not None]
+    costs = [r.cost_nanos for r in rows if r.cost_nanos is not None]
+    pub_times = [_utc(r.published_at) for r in rows if r.published_at is not None]
+
     return TelemetrySummary(
         namespace=namespace,
-        n=int(count),
-        e2e_p50_ms="N/A",
-        e2e_p95_ms="N/A",
-        stage_p50_ms={},
-        stage_p95_ms={},
-        mean_input_tokens="N/A",
-        mean_output_tokens="N/A",
-        mean_cost_nanos=None,
-        total_cost_nanos=None,
-        unknown_cost_count=int(count),
+        n=n,
+        n_cost_known=len(costs),
+        e2e_p50_ms=e2e_p50 if e2e_p50 is not None else "N/A",
+        e2e_p95_ms=e2e_p95 if e2e_p95 is not None else "N/A",
+        stage_p50_ms=stage_p50,
+        stage_p95_ms=stage_p95,
+        mean_input_tokens=round(sum(in_vals) / len(in_vals), 1) if in_vals else "N/A",
+        mean_output_tokens=round(sum(out_vals) / len(out_vals), 1) if out_vals else "N/A",
+        mean_cost_nanos=(sum(costs) / len(costs)) if costs else None,
+        total_cost_nanos=sum(costs) if costs else None,
+        unknown_cost_count=n - len(costs),
+        last_published_at=max(pub_times) if pub_times else None,
     )

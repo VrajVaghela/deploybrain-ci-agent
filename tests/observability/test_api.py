@@ -57,6 +57,8 @@ def _seed(store: Store) -> None:
         ),
     )
     store.record_handoff("inc-triage", Handoff("policy_rejected", ("E1", "E2")))
+    store.finalize_telemetry("inc-ok")
+    store.finalize_telemetry("inc-triage")
 
 
 def _auth(token: str = "test-secret-token") -> dict[str, str]:
@@ -88,7 +90,7 @@ def test_api_endpoints_and_exclusive_cursor(store: Store, client: TestClient) ->
     r_tel = client.get("/api/v1/telemetry?namespace=live", headers=_auth())
     assert r_tel.status_code == 200
     assert r_tel.json()["n"] == 2
-    assert r_tel.json()["e2e_p50_ms"] == "N/A"
+    assert isinstance(r_tel.json()["e2e_p50_ms"], (int, float))
 
 
 def test_api_auth_401_503_and_404(store: Store, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

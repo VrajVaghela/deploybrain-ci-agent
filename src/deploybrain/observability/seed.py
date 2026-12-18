@@ -256,6 +256,7 @@ def _run_case(
                 )
         elif isinstance(result, Handoff):
             store.record_handoff(inc_id, result, at=received_at + timedelta(seconds=4))
+    store.finalize_telemetry(inc_id)
     return inc_id
 
 

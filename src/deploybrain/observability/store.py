@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from deploybrain.contracts import AttemptKey, CleanedLog, Handoff, Route, Validation
 
-from .schema import checks, create_schema, deliveries, incidents, routes, transitions, validations
+from .schema import checks, create_schema, deliveries, incidents, routes, telemetry, transitions, validations
 from .states import TERMINAL, IllegalTransition, check_transition
 from .states import next_action as derive_next_action
 
@@ -392,6 +392,61 @@ class Store:
     ) -> None:
         """Transition an incident to needs_review with the handoff reason."""
         self.transition(incident_id, "needs_review", reason=handoff.reason, at=at)
+
+    def finalize_telemetry(
+        self,
+        incident_id: str,
+        rates=None,
+        *,
+        publisher=None,
+    ):
+        """Compute, persist, and best-effort publish incident telemetry off the hot path."""
+        from .projections import events_after, incident_detail
+        from .telemetry import incident_metrics, publisher_from_env, rates_from_env
+
+        detail = incident_detail(self, incident_id)
+        if detail is None:
+            raise UnknownIncident(f"unknown incident_id={incident_id}")
+        ev_rows = events_after(self, incident_id, after=0, limit=500)
+        resolved_rates = rates if rates is not None else rates_from_env()
+        row = incident_metrics(detail, ev_rows, resolved_rates)
+
+        values = {
+            "e2e_ms": row.e2e_ms,
+            "stage_ms": dict(row.stage_ms),
+            "requests": row.requests,
+            "input_tokens": row.input_tokens,
+            "output_tokens": row.output_tokens,
+            "cost_nanos": row.cost_nanos,
+            "rates_as_of": row.rates_as_of,
+            "published_at": None,
+        }
+        with self.engine.begin() as conn:
+            existing = conn.execute(
+                select(telemetry.c.incident_id).where(telemetry.c.incident_id == incident_id)
+            ).first()
+            if existing is None:
+                conn.execute(telemetry.insert().values(incident_id=incident_id, **values))
+            else:
+                conn.execute(
+                    telemetry.update()
+                    .where(telemetry.c.incident_id == incident_id)
+                    .values(**values)
+                )
+
+        pub = publisher if publisher is not None else publisher_from_env()
+        if pub.publish(detail, row):
+            pub_time = _now()
+            with self.engine.begin() as conn:
+                conn.execute(
+                    telemetry.update()
+                    .where(telemetry.c.incident_id == incident_id)
+                    .values(published_at=pub_time)
+                )
+            from dataclasses import replace
+
+            row = replace(row, published_at=pub_time)
+        return row
 
 
 def _main(argv: list[str] | None = None) -> int:

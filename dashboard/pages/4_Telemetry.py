@@ -1,16 +1,19 @@
-"""Telemetry summary page (populated with full percentiles and CloudWatch in P4)."""
+"""Telemetry summary page: latency percentiles, stage chart, cost, and CloudWatch status."""
 
+import os
 import sys
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 _DASH_DIR = str(Path(__file__).resolve().parents[1])
 if _DASH_DIR not in sys.path:
     sys.path.insert(0, _DASH_DIR)
 
-from components import format_cost, get_store  # noqa: E402
+from components import format_cost, format_ist, format_ms, get_store  # noqa: E402
 from deploybrain.observability.projections import telemetry_summary  # noqa: E402
+from deploybrain.observability.telemetry import cloudwatch_console_url  # noqa: E402
 
 st.set_page_config(page_title="Telemetry · DeployBrain", layout="wide")
 st.title("Telemetry")
@@ -21,10 +24,36 @@ summary = telemetry_summary(store, namespace=namespace)
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Incidents (n)", summary.n)
-c2.metric("E2E p50", f"{summary.e2e_p50_ms}" if isinstance(summary.e2e_p50_ms, str) else f"{summary.e2e_p50_ms:.0f} ms")
-c3.metric("E2E p95", f"{summary.e2e_p95_ms}" if isinstance(summary.e2e_p95_ms, str) else f"{summary.e2e_p95_ms:.0f} ms")
-c4.metric("Total cost", format_cost(summary.total_cost_nanos))
+c2.metric("E2E p50", summary.e2e_p50_ms if isinstance(summary.e2e_p50_ms, str) else format_ms(summary.e2e_p50_ms))
+c3.metric("E2E p95", summary.e2e_p95_ms if isinstance(summary.e2e_p95_ms, str) else format_ms(summary.e2e_p95_ms))
+cost_label = (
+    f"${summary.mean_cost_nanos / 1_000_000_000:.6f} per investigation ({summary.n_cost_known}/{summary.n} known)"
+    if summary.mean_cost_nanos is not None
+    else f"unknown ({summary.n_cost_known}/{summary.n} known)"
+)
+c4.metric("Mean cost", cost_label)
 
-st.text(f"Mean input tokens: {summary.mean_input_tokens}  |  Mean output tokens: {summary.mean_output_tokens}")
-st.text(f"Unknown-cost incidents: {summary.unknown_cost_count} of {summary.n}")
-st.text("Full percentile breakdowns and CloudWatch status are wired in Phase P4.")
+st.text(f"Total cost: {format_cost(summary.total_cost_nanos)}  |  Unknown cost incidents: {summary.unknown_cost_count} of {summary.n}")
+st.text(f"Mean tokens: {summary.mean_input_tokens} in / {summary.mean_output_tokens} out")
+
+st.subheader("Stage latency (ms)")
+if summary.stage_p50_ms:
+    chart_df = pd.DataFrame(
+        {
+            "p50_ms": {k: float(v) for k, v in summary.stage_p50_ms.items() if not isinstance(v, str)},
+            "p95_ms": {k: float(v) for k, v in summary.stage_p95_ms.items() if not isinstance(v, str)},
+        }
+    )
+    if not chart_df.empty:
+        st.bar_chart(chart_df)
+    else:
+        st.text("Stage latency data unavailable.")
+else:
+    st.text("No stage transitions recorded yet.")
+
+st.subheader("CloudWatch")
+enabled = os.environ.get("CLOUDWATCH_ENABLED") == "1"
+region = os.environ.get("AWS_REGION", "us-east-1")
+st.text(f"CloudWatch enabled: {'yes' if enabled else 'no'}  |  Region: {region}")
+st.text(f"Last published: {format_ist(summary.last_published_at)}")
+st.text(f"Console URL: {cloudwatch_console_url(region)}")
