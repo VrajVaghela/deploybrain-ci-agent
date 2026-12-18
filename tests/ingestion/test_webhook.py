@@ -1,12 +1,12 @@
 import json
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from deploybrain.ingestion.main import FailedRun, app, failed_run
 
-SAMPLE = json.loads((Path(__file__).parent / "sample_workflow_run.json").read_text())
+from .conftest import SAMPLE, signed
+
 client = TestClient(app)
 
 
@@ -58,10 +58,12 @@ def test_missing_field_is_ignored():
 
 
 def test_endpoint_accepts_a_failed_delivery():
-    response = client.post("/webhook", json=SAMPLE)
+    body = json.dumps(SAMPLE).encode()
+    response = client.post("/webhook", content=body, headers=signed(body))
     assert response.status_code == 200 and response.json() == {"received": True}
 
 
 def test_endpoint_accepts_an_unparseable_body():
-    response = client.post("/webhook", content=b"not json")
+    body = b"not json"
+    response = client.post("/webhook", content=body, headers=signed(body))
     assert response.status_code == 200 and response.json() == {"received": True}
