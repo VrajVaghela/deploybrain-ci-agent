@@ -28,6 +28,19 @@
 
 **Review and demo** · Self-check completed. Team review and demo timestamp pending. Planning, implementation and tests used AI assistance.
 
+## NIKHIL-07-CYBER · Track D · Observability, replay and delivery
+
+| Change | Revision | Evidence |
+|---|---|---|
+| [Ledger schema](src/deploybrain/observability/schema.py), [lifecycle states](src/deploybrain/observability/states.py), [Store](src/deploybrain/observability/store.py) and `MemoryEvents` | `8453e4f` | [Seam pins](tests/observability/test_seams.py), [schema safety](tests/observability/test_schema.py) and [ledger lifecycle](tests/observability/test_store.py) |
+| [`LedgerEvents`](src/deploybrain/observability/events.py), [projections](src/deploybrain/observability/projections.py) and [read-only API](src/deploybrain/observability/api.py) | `65a9a92` | [Real-flow trace](tests/observability/test_events.py), [Bearer auth](tests/observability/test_api.py) and [B1/B3 perf](tests/observability/test_perf.py) |
+| [Streamlit dashboard](dashboard/app.py), [escaped components](dashboard/components.py) and [demo seeder](src/deploybrain/observability/seed.py) | `2c8c1ce` | [AppTest pages](tests/dashboard/test_app.py) and [XSS/markdown escaping](tests/observability/test_safety.py) |
+| [Telemetry](src/deploybrain/observability/telemetry.py), `Rates` cost accounting and `CloudWatchPublisher` | `e51074e` | [Stubber metrics & B7](tests/observability/test_telemetry.py) |
+| [Offline bundle replay](src/deploybrain/observability/replay/runner.py), [4 sealed bundles](src/deploybrain/observability/replay/bundles/) and [S3 reanalyze](src/deploybrain/observability/replay/s3.py) | `50dec92` | [Socket-blocked 4-bundle & B8/B9 tests](tests/observability/test_replay.py) |
+| [Worker wiring](src/deploybrain/observability/wiring.py), [AWS preflight](src/deploybrain/observability/preflight.py), [report](src/deploybrain/observability/report.py) and [Track D docs](docs/track-d/) | `feature/track-d-delivery` | [Wiring & B10](tests/observability/test_wiring.py), [preflight](tests/observability/test_preflight.py) and [report](tests/observability/test_report.py) |
+
+**18 December 2026 · Track D** · On Python 3.12.10 with pytest 9.2.0, the full suite passes **819 tests, 2 skipped, 0 failed** (53 new Track D tests over the 766 baseline at `cd43f92`). Skipped tests are the optional `@pytest.mark.postgres` and `@pytest.mark.integration` (LocalStack) checks because Docker was unavailable locally. All Track D budgets B1 (`p95 = 1.47 ms`), B3 (`p95 = 0.37 ms`), B4 (`3.98 ms`), B5 (`0.325 s`), B7 (`0` AWS calls in `emit_step`), B8 (`0.043 s`), B9 (`3/3` identical), and B10 (`0.027%` of 60 s) pass on file-backed SQLite (WAL mode). AWS CloudWatch, STS, and S3 paths are verified offline with `botocore.stub.Stubber`; live EC2/PostgreSQL/CloudWatch deployment and Track A's `ingestion/main.py` integration PR remain pending team review. Demo segments: `0:00–0:25` (opening & Incidents view) and `2:10–2:45` (Telemetry, CloudWatch & deterministic Replay). Planning, implementation and tests used AI assistance.
+
 ## OmSikawat · Tracks A and B · Ingestion, infrastructure and classification
 
 | Change | Revision | Evidence |
@@ -50,3 +63,16 @@
 **18 December 2026 · Benchmark** · [`python -m benchmark.run`](benchmark/run.py) scores [13 real planted-bug builds](benchmark/labels.csv), one archived GitHub Actions log per failure class, through the deployed path. Routing accuracy 0.923 (12/13), agent precision 1.000 (4/4), agent coverage 0.308, mean noise reduction 71.6%. The single miss escalates an indentation error to a person: its window holds `IndentationError`, but the model assigns `DEPLOY_FAILURE` at 0.767, a class with one test example at training time. No failure was routed to the agent that should not have been. These are classification and routing measurements only; no repair is claimed, and CI remains unknown.
 
 **Review and demo** · Self-check completed. Team review and demo timestamp pending. Planning, implementation and tests used AI assistance.
+
+## NIKHIL-07-CYBER · Track D · Observability, replay and delivery
+
+| Change | Revision | Evidence |
+|---|---|---|
+| [Ledger schema](src/deploybrain/observability/schema.py), [lifecycle states](src/deploybrain/observability/states.py), [Store](src/deploybrain/observability/store.py) and `MemoryEvents` | `8453e4f` | [Seam pins](tests/observability/test_seams.py), [schema safety](tests/observability/test_schema.py) and [ledger lifecycle](tests/observability/test_store.py) |
+| [`LedgerEvents`](src/deploybrain/observability/events.py), [projections](src/deploybrain/observability/projections.py) and [read-only API](src/deploybrain/observability/api.py) | `65a9a92` | [Real-flow trace](tests/observability/test_events.py), [Bearer auth](tests/observability/test_api.py) and [B1/B3 perf](tests/observability/test_perf.py) |
+| [Streamlit dashboard](dashboard/app.py), [escaped components](dashboard/components.py) and [demo seeder](src/deploybrain/observability/seed.py) | `2c8c1ce` | [AppTest pages](tests/dashboard/test_app.py) and [XSS/markdown escaping](tests/observability/test_safety.py) |
+| [Telemetry](src/deploybrain/observability/telemetry.py), `Rates` cost accounting and `CloudWatchPublisher` | `e51074e` | [Stubber metrics & B7](tests/observability/test_telemetry.py) |
+| [Offline bundle replay](src/deploybrain/observability/replay/runner.py), [4 sealed bundles](src/deploybrain/observability/replay/bundles/) and [S3 reanalyze](src/deploybrain/observability/replay/s3.py) | `50dec92` | [Socket-blocked 4-bundle & B8/B9 tests](tests/observability/test_replay.py) |
+| [Worker wiring](src/deploybrain/observability/wiring.py), [AWS preflight](src/deploybrain/observability/preflight.py), [report](src/deploybrain/observability/report.py) and [Track D docs](docs/track-d/) | `feature/track-d-delivery` | [Wiring & B10](tests/observability/test_wiring.py), [preflight](tests/observability/test_preflight.py) and [report](tests/observability/test_report.py) |
+
+**18 December 2026 · Track D** · On Python 3.12.10 with pytest 9.2.0, the full suite passes **819 tests, 2 skipped, 0 failed** (53 new Track D tests over the 766 baseline at `cd43f92`). Skipped tests are the optional `@pytest.mark.postgres` and `@pytest.mark.integration` (LocalStack) checks because Docker was unavailable locally. All Track D budgets B1 (`p95 = 1.47 ms`), B3 (`p95 = 0.37 ms`), B4 (`3.98 ms`), B5 (`0.325 s`), B7 (`0` AWS calls in `emit_step`), B8 (`0.043 s`), B9 (`3/3` identical), and B10 (`0.027%` of 60 s) pass on file-backed SQLite (WAL mode). AWS CloudWatch, STS, and S3 paths are verified offline with `botocore.stub.Stubber`; live EC2/PostgreSQL/CloudWatch deployment and Track A's `ingestion/main.py` integration PR remain pending team review. Demo segments: `0:00–0:25` (opening & Incidents view) and `2:10–2:45` (Telemetry, CloudWatch & deterministic Replay). Planning, implementation and tests used AI assistance.
