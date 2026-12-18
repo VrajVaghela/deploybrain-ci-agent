@@ -1,0 +1,14 @@
+file,planted_failure,intended_class,intended_route
+ci.txt,failing assertion,TEST_FAILURE,AGENT
+check-01.txt,failing assertion,TEST_FAILURE,AGENT
+check-02.txt,failing assertion,TEST_FAILURE,AGENT
+check-03.txt,syntax error,COMPILATION_ERROR,AGENT
+check-04.txt,indentation error,COMPILATION_ERROR,AGENT
+check-05.txt,missing module,DEPENDENCY_CONFLICT,HUMAN
+check-06.txt,missing distribution,DEPENDENCY_CONFLICT,HUMAN
+check-07.txt,unset environment variable,ENV_CONFIG_MISMATCH,HUMAN
+check-08.txt,memory exhaustion,OOM,HUMAN
+check-09.txt,unresolvable host,INFRA_ACCESS,HUMAN
+check-10.txt,opaque non-zero exit,OTHER,HUMAN
+check-11.txt,lint violations,LINT_FORMAT,HUMAN
+check-12.txt,missing script,OTHER,HUMAN

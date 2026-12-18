@@ -1,0 +1,67 @@
+{
+  "ci.txt": {
+    "run_id": 50290134993,
+    "workflow": "CI",
+    "chars": 32271
+  },
+  "check-01.txt": {
+    "run_id": 50290134986,
+    "workflow": "Check 01",
+    "chars": 32676
+  },
+  "check-02.txt": {
+    "run_id": 50290134930,
+    "workflow": "Check 02",
+    "chars": 32678
+  },
+  "check-03.txt": {
+    "run_id": 50290134976,
+    "workflow": "Check 03",
+    "chars": 29848
+  },
+  "check-04.txt": {
+    "run_id": 50290135016,
+    "workflow": "Check 04",
+    "chars": 29724
+  },
+  "check-05.txt": {
+    "run_id": 50290135030,
+    "workflow": "Check 05",
+    "chars": 29850
+  },
+  "check-06.txt": {
+    "run_id": 50290134882,
+    "workflow": "Check 06",
+    "chars": 24890
+  },
+  "check-07.txt": {
+    "run_id": 50290135037,
+    "workflow": "Check 07",
+    "chars": 29671
+  },
+  "check-08.txt": {
+    "run_id": 50290135000,
+    "workflow": "Check 08",
+    "chars": 29400
+  },
+  "check-09.txt": {
+    "run_id": 50290134974,
+    "workflow": "Check 09",
+    "chars": 29777
+  },
+  "check-10.txt": {
+    "run_id": 50290134862,
+    "workflow": "Check 10",
+    "chars": 29400
+  },
+  "check-11.txt": {
+    "run_id": 50290134868,
+    "workflow": "Check 11",
+    "chars": 30386
+  },
+  "check-12.txt": {
+    "run_id": 50290135063,
+    "workflow": "Check 12",
+    "chars": 29357
+  }
+}
