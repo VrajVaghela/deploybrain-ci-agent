@@ -1,0 +1,356 @@
+"""Durable incident ledger backed by SQLAlchemy Core (SQLite and PostgreSQL)."""
+
+import argparse
+import logging
+import os
+from datetime import UTC, datetime
+from typing import Literal
+
+from sqlalchemy import Engine, create_engine, event, func, select
+from sqlalchemy.exc import IntegrityError
+
+from deploybrain.contracts import AttemptKey, CleanedLog, Route
+
+from .schema import create_schema, deliveries, incidents, routes, transitions
+from .states import TERMINAL, IllegalTransition, check_transition
+from .states import next_action as derive_next_action
+
+logger = logging.getLogger("deploybrain.observability")
+
+DEFAULT_DATABASE_URL = "sqlite:///./deploybrain.db"
+VALID_NAMESPACES = frozenset({"live", "replay"})
+
+
+class DeliveryConflict(Exception):
+    """Raised when a delivery ID is reused with a different raw body digest."""
+
+
+class UnknownIncident(Exception):
+    """Raised when an operation references an incident ID not in the ledger."""
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _make_engine(url: str) -> Engine:
+    eng = create_engine(url, future=True)
+    if url.startswith("sqlite"):
+        @event.listens_for(eng, "connect")
+        def _set_fk_pragma(dbapi_conn, _connection_record) -> None:
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+    return eng
+
+
+class Store:
+    """Short-transaction ledger wrapper. Network calls never occur inside Store."""
+
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    @classmethod
+    def from_env(cls, url: str | None = None) -> "Store":
+        database_url = url or os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
+        return cls(_make_engine(database_url))
+
+    def claim_delivery(
+        self,
+        delivery_id: str,
+        body_sha256: str,
+        *,
+        received_at: datetime | None = None,
+    ) -> Literal["new", "duplicate"]:
+        """Record a webhook delivery digest once; raise on conflicting reuse."""
+        if not delivery_id or not body_sha256:
+            raise ValueError("delivery_id and body_sha256 are required")
+        ts = _utc(received_at) or _now()
+        try:
+            with self.engine.begin() as conn:
+                existing = conn.execute(
+                    select(deliveries.c.body_sha256).where(
+                        deliveries.c.delivery_id == delivery_id
+                    )
+                ).first()
+                if existing is not None:
+                    if existing.body_sha256 != body_sha256:
+                        raise DeliveryConflict(f"conflicting digest for delivery_id={delivery_id}")
+                    return "duplicate"
+                conn.execute(
+                    deliveries.insert().values(
+                        delivery_id=delivery_id,
+                        body_sha256=body_sha256,
+                        received_at=ts,
+                    )
+                )
+                return "new"
+        except IntegrityError:
+            with self.engine.begin() as conn:
+                existing = conn.execute(
+                    select(deliveries.c.body_sha256).where(
+                        deliveries.c.delivery_id == delivery_id
+                    )
+                ).first()
+                if existing is not None and existing.body_sha256 == body_sha256:
+                    return "duplicate"
+                raise DeliveryConflict(f"conflicting digest for delivery_id={delivery_id}") from None
+
+    def open_incident(
+        self,
+        source: CleanedLog | AttemptKey,
+        *,
+        incident_id: str | None = None,
+        repo: str | None = None,
+        head_sha: str | None = None,
+        failing_path: str | None = None,
+        cleaner_version: str | None = None,
+        namespace: str = "live",
+        labels: dict | None = None,
+        received_at: datetime | None = None,
+    ) -> str:
+        """Open an incident idempotently per (namespace, AttemptKey) in state 'queued'."""
+        if namespace not in VALID_NAMESPACES:
+            raise ValueError(f"invalid namespace: {namespace!r}")
+
+        if isinstance(source, CleanedLog):
+            attempt = source.attempt
+            inc_id = incident_id or source.incident_id
+            inc_repo = repo or source.repo
+            inc_sha = head_sha or source.head_sha
+            inc_path = failing_path if failing_path is not None else source.failing_path
+            inc_cleaner = cleaner_version if cleaner_version is not None else source.cleaner_version
+        elif isinstance(source, AttemptKey):
+            attempt = source
+            if not repo or not head_sha:
+                raise ValueError("repo and head_sha are required when opening from AttemptKey")
+            inc_id = incident_id or (
+                f"{namespace}-{attempt.repository_id}-{attempt.workflow_run_id}-{attempt.run_attempt}"
+            )
+            inc_repo = repo
+            inc_sha = head_sha
+            inc_path = failing_path
+            inc_cleaner = cleaner_version
+        else:
+            raise TypeError(f"expected CleanedLog or AttemptKey, got {type(source).__name__}")
+
+        ts = _utc(received_at) or _now()
+        try:
+            with self.engine.begin() as conn:
+                existing = conn.execute(
+                    select(incidents.c.incident_id).where(
+                        incidents.c.namespace == namespace,
+                        incidents.c.repository_id == attempt.repository_id,
+                        incidents.c.workflow_run_id == attempt.workflow_run_id,
+                        incidents.c.run_attempt == attempt.run_attempt,
+                    )
+                ).first()
+                if existing is not None:
+                    return str(existing.incident_id)
+                conn.execute(
+                    incidents.insert().values(
+                        incident_id=inc_id,
+                        namespace=namespace,
+                        repository_id=attempt.repository_id,
+                        workflow_run_id=attempt.workflow_run_id,
+                        run_attempt=attempt.run_attempt,
+                        repo=inc_repo,
+                        head_sha=inc_sha,
+                        failing_path=inc_path,
+                        state="queued",
+                        reason=None,
+                        next_action=None,
+                        s3_key=None,
+                        archive_sha256=None,
+                        cleaner_version=inc_cleaner,
+                        raw_chars=None,
+                        clean_chars=None,
+                        received_at=ts,
+                        updated_at=ts,
+                        finished_at=None,
+                        labels=labels,
+                    )
+                )
+                conn.execute(
+                    transitions.insert().values(
+                        incident_id=inc_id,
+                        seq=1,
+                        from_state=None,
+                        to_state="queued",
+                        reason=None,
+                        at=ts,
+                    )
+                )
+                logger.info("incident opened incident_id=%s namespace=%s", inc_id, namespace)
+                return inc_id
+        except IntegrityError:
+            with self.engine.begin() as conn:
+                existing = conn.execute(
+                    select(incidents.c.incident_id).where(
+                        incidents.c.namespace == namespace,
+                        incidents.c.repository_id == attempt.repository_id,
+                        incidents.c.workflow_run_id == attempt.workflow_run_id,
+                        incidents.c.run_attempt == attempt.run_attempt,
+                    )
+                ).first()
+                if existing is not None:
+                    return str(existing.incident_id)
+                raise
+
+    def transition(
+        self,
+        incident_id: str,
+        to_state: str,
+        *,
+        reason: str | None = None,
+        next_action: str | None = None,
+        at: datetime | None = None,
+    ) -> None:
+        """Advance an incident along an allowed lifecycle edge, recording history."""
+        ts = _utc(at) or _now()
+        with self.engine.begin() as conn:
+            stmt = select(
+                incidents.c.state,
+                incidents.c.reason,
+                incidents.c.next_action,
+                incidents.c.finished_at,
+            ).where(incidents.c.incident_id == incident_id)
+            if self.engine.dialect.name == "postgresql":
+                stmt = stmt.with_for_update()
+            row = conn.execute(stmt).first()
+            if row is None:
+                raise UnknownIncident(f"unknown incident_id={incident_id}")
+
+            check_transition(row.state, to_state)
+
+            is_terminal = to_state in TERMINAL
+            final_reason = reason if reason is not None else row.reason
+            if next_action is not None:
+                final_action = next_action
+            elif is_terminal:
+                final_action = derive_next_action(final_reason)
+            else:
+                final_action = row.next_action
+
+            last_seq = conn.execute(
+                select(func.max(transitions.c.seq)).where(
+                    transitions.c.incident_id == incident_id
+                )
+            ).scalar_one()
+            next_seq = (last_seq or 0) + 1
+
+            conn.execute(
+                incidents.update()
+                .where(incidents.c.incident_id == incident_id)
+                .values(
+                    state=to_state,
+                    reason=final_reason,
+                    next_action=final_action,
+                    updated_at=ts,
+                    finished_at=ts if is_terminal else row.finished_at,
+                )
+            )
+            conn.execute(
+                transitions.insert().values(
+                    incident_id=incident_id,
+                    seq=next_seq,
+                    from_state=row.state,
+                    to_state=to_state,
+                    reason=reason,
+                    at=ts,
+                )
+            )
+            logger.info(
+                "incident transition incident_id=%s %s->%s seq=%d",
+                incident_id, row.state, to_state, next_seq,
+            )
+
+    def record_archive(
+        self,
+        incident_id: str,
+        s3_key: str,
+        archive_sha256: str,
+        raw_chars: int,
+        clean_chars: int,
+    ) -> None:
+        """Persist safe archive metadata (never the raw log body)."""
+        with self.engine.begin() as conn:
+            result = conn.execute(
+                incidents.update()
+                .where(incidents.c.incident_id == incident_id)
+                .values(
+                    s3_key=s3_key,
+                    archive_sha256=archive_sha256,
+                    raw_chars=raw_chars,
+                    clean_chars=clean_chars,
+                    updated_at=_now(),
+                )
+            )
+            if result.rowcount == 0:
+                raise UnknownIncident(f"unknown incident_id={incident_id}")
+
+    def record_route(self, route: Route) -> None:
+        """Persist the classifier/routing decision for an incident."""
+        values = {
+            "mode": route.mode,
+            "category": route.category,
+            "confidence": route.confidence,
+            "threshold": route.threshold,
+            "model_version": route.model_version,
+            "eligible": route.eligible,
+            "reason": route.reason,
+            "evidence_ids": list(route.evidence_ids),
+        }
+        with self.engine.begin() as conn:
+            inc = conn.execute(
+                select(incidents.c.incident_id).where(
+                    incidents.c.incident_id == route.incident_id
+                )
+            ).first()
+            if inc is None:
+                raise UnknownIncident(f"unknown incident_id={route.incident_id}")
+            existing = conn.execute(
+                select(routes.c.incident_id).where(routes.c.incident_id == route.incident_id)
+            ).first()
+            if existing is None:
+                conn.execute(routes.insert().values(incident_id=route.incident_id, **values))
+            else:
+                conn.execute(
+                    routes.update()
+                    .where(routes.c.incident_id == route.incident_id)
+                    .values(**values)
+                )
+
+
+def _main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="DeployBrain observability ledger CLI")
+    parser.add_argument("--init", action="store_true", help="Create ledger schema idempotently")
+    args = parser.parse_args(argv)
+    if args.init:
+        store = Store.from_env()
+        create_schema(store.engine)
+        store.engine.dispose()
+        return 0
+    parser.print_help()
+    return 1
+
+
+__all__ = [
+    "DEFAULT_DATABASE_URL",
+    "DeliveryConflict",
+    "IllegalTransition",
+    "Store",
+    "UnknownIncident",
+]
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())
