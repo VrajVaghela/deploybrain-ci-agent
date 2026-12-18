@@ -11,8 +11,9 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
+from .classify_route import build_route
 from .github_logs import fetch_run_log
-from .preprocessing import build_cleaned_log
+from .preprocessing import build_cleaned_log, extract_error_window
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -83,6 +84,12 @@ def collect(run: FailedRun) -> None:
         log.incident_id, len(raw), len(log.text),
         100 * (1 - len(log.text) / len(raw)) if raw else 0.0,
         log.failing_path, log.cleaner_version,
+    )
+    # The model scores the window itself, never the worker's truncated copy.
+    route = build_route(log, extract_error_window(raw))
+    logger.info(
+        "routed incident_id=%s category=%s confidence=%s eligible=%s reason=%s",
+        route.incident_id, route.category, route.confidence, route.eligible, route.reason,
     )
 
 
