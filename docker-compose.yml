@@ -8,3 +8,32 @@ services:
       DEBUG: 0
     volumes:
       - ./ops/localstack-init.sh:/etc/localstack/init/ready.d/init.sh
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-deploybrain}
+      # The official image requires a password when creating the data directory.
+      # Inherit it only when supplied, so LocalStack can also run on its own.
+      POSTGRES_PASSWORD:
+      POSTGRES_DB: ${POSTGRES_DB:-deploybrain}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  dashboard:
+    build: .
+    command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-deploybrain}@postgres:5432/${POSTGRES_DB:-deploybrain}}
+      PGPASSWORD: ${POSTGRES_PASSWORD-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-0}
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
