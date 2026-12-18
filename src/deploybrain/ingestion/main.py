@@ -18,11 +18,17 @@ from .github_logs import fetch_run_log
 from .preprocessing import build_cleaned_log, extract_error_window
 from .storage import archive_raw_log
 
+from deploybrain.observability.api import router as observability_router
+from deploybrain.observability.schema import create_schema
+from deploybrain.observability.store import Store
+from deploybrain.observability.wiring import observe_ingest, observe_route
+
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("deploybrain.ingestion")
 
 app = FastAPI(title="DeployBrain ingestion")
+app.include_router(observability_router)
 
 FAILED = ("failure", "timed_out")
 SIGNATURE_HEADER = "x-hub-signature-256"
@@ -113,8 +119,12 @@ def collect(run: FailedRun) -> None:
     log = build_cleaned_log(
         run.repository_id, run.workflow_run_id, run.run_attempt, run.repo, run.head_sha, raw,
     )
+    s3_key: str | None = None
     try:
-        logger.info("archived incident_id=%s %s", log.incident_id, archive_raw_log(log.incident_id, raw))
+        uri = archive_raw_log(log.incident_id, raw)
+        logger.info("archived incident_id=%s %s", log.incident_id, uri)
+        parts = uri.split("/", 3)
+        s3_key = parts[3] if len(parts) == 4 else uri
     except Exception as error:
         # The archive serves replay, not the investigation. Losing it must not
         # stop the incident, but it must be visible.
@@ -131,6 +141,15 @@ def collect(run: FailedRun) -> None:
         "routed incident_id=%s category=%s confidence=%s eligible=%s reason=%s",
         route.incident_id, route.category, route.confidence, route.eligible, route.reason,
     )
+    if os.environ.get("DATABASE_URL"):
+        store = Store.from_env()
+        try:
+            create_schema(store.engine)
+            eff_delivery = f"run-{log.incident_id}"
+            observe_ingest(store, eff_delivery, b"", log, s3_key, raw)
+            observe_route(store, route)
+        finally:
+            store.engine.dispose()
 
 
 @app.get("/health")
