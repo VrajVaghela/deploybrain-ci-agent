@@ -27,3 +27,26 @@
 **17 December 2026 · C5** · At `d135513`, Python 3.12.6 and pytest 8.3.4 passed 611 tests including 185 [publication simulations](README.md#offline-publication-simulation). Botocore 1.42.97 validated eight synthetic Converse pairs offline. In an 11-case replay with sockets blocked, preview and V3 refusal constructed zero writers. A lost draft response recovered the exact synthetic observation. Lost responses at each of the four earlier effects produced a handoff. Lease loss, cutoff and base movement after ref creation each prevented draft dispatch. A separate race test allowed one sequence for two concurrent attempts. Only process-local doubles were used. Durable fencing and integration remain open. Zero actual drafts, CI unknown, confirmed repairs per draft N/A.
 
 **Review and demo** · Self-check completed. Team review and demo timestamp pending. Planning, implementation and tests used AI assistance.
+
+## OmSikawat · Tracks A and B · Ingestion, infrastructure and classification
+
+| Change | Revision | Evidence |
+|---|---|---|
+| [Ingestion package](src/deploybrain/ingestion/) and the project dependency manifest | `182e5db` | Health endpoint and a clean import of the shared contracts |
+| [Webhook delivery](src/deploybrain/ingestion/main.py) and attempt identifiers | `11e266f` | [Extraction and ignored deliveries](tests/ingestion/test_webhook.py) |
+| HMAC-SHA256 verification over the raw body, before parsing | `e76510f` | [Signature, tamper and ordering cases](tests/ingestion/test_signature.py) |
+| [Run log retrieval](src/deploybrain/ingestion/github_logs.py) and whole-archive concatenation | `8ace670` | [Step preservation and unavailable archives](tests/ingestion/test_github_logs.py) |
+| [Shared error window](src/deploybrain/ingestion/preprocessing.py), identical to the training cell | `337ef52` | [Pinned real-log digest](tests/ingestion/test_preprocessing.py) |
+| [CleanedLog](src/deploybrain/ingestion/preprocessing.py) fitted to the worker text limit | `2b700d5` | [Worker text checks and path hints](tests/ingestion/test_cleaned_log.py) |
+| [Classifier serving](src/deploybrain/ingestion/classify_route.py) against the documented vocabulary | `f83fbb1`, `fca09d8` | [Category mapping and injected logs](tests/ingestion/test_classify.py) |
+| [Route construction](src/deploybrain/ingestion/classify_route.py) and the eligibility gate | `b6ceea9` | [Acceptance by `check_input` and `check_route`](tests/ingestion/test_route.py) |
+| [Agent ports](src/deploybrain/ingestion/ports_impl.py): read transport, lease guard, clock, sensitivity check | `1b82938` | [Object completeness, leases and assembly](tests/ingestion/test_ports.py) |
+| [S3 archival](src/deploybrain/ingestion/storage.py), delivery idempotency and the [benchmark](benchmark/run.py) | `214a1a4` | [Archive, duplicates](tests/ingestion/test_storage.py) and [scored fixtures](tests/ingestion/test_benchmark.py) |
+
+**18 December 2026 · Ingestion** · At `214a1a4`, Python 3.12.2 and pytest 9.2.0 passed 766 tests, of which 155 cover ingestion and routing. One real failed GitHub Actions attempt flowed webhook → verified signature → 31,873-character archive → 8,438-character window → `CleanedLog` of 8,112 characters → `Route(test_failure, 0.931, eligible)`. Track C's own `check_input` and `check_route` accept that pair in a test, with no change to any Track C file. A log window exceeded the worker's 8 KiB text limit and carried byte-order marks from the archive; both are resolved when the `CleanedLog` is built, leaving the classifier's input untouched. The agent ports are live but the provider is injected, so no code here reaches AWS. Live publication, EC2 and CloudWatch remain pending.
+
+**18 December 2026 · Classification** · The TF-IDF and LightGBM pipeline is served in process, pinned to scikit-learn 1.6.1 and LightGBM 4.7.0 — the versions it was trained with, after a newer scikit-learn unpickled it with four version warnings. The model emits ten classes, mapped onto the six documented categories; only `test_failure` and `compilation_error` are agent-eligible, at a threshold of 0.75. A log carrying an injected instruction loses its category rather than gaining the attacker's, so the reachable outcome is a handoff.
+
+**18 December 2026 · Benchmark** · [`python -m benchmark.run`](benchmark/run.py) scores [13 real planted-bug builds](benchmark/labels.csv), one archived GitHub Actions log per failure class, through the deployed path. Routing accuracy 0.923 (12/13), agent precision 1.000 (4/4), agent coverage 0.308, mean noise reduction 71.6%. The single miss escalates an indentation error to a person: its window holds `IndentationError`, but the model assigns `DEPLOY_FAILURE` at 0.767, a class with one test example at training time. No failure was routed to the agent that should not have been. These are classification and routing measurements only; no repair is claimed, and CI remains unknown.
+
+**Review and demo** · Self-check completed. Team review and demo timestamp pending. Planning, implementation and tests used AI assistance.
