@@ -1,0 +1,104 @@
+{
+  "bundle_id": "unread-target",
+  "bundle_version": 1,
+  "clock": {
+    "start": "2026-12-18T12:00:00+00:00",
+    "step_seconds": 0.05
+  },
+  "current_head_sha": "1111111111111111111111111111111111111111",
+  "digests": {
+    "clock": "c99f46b00459422ae2be88c64840c26e9e6aa8a296ffd0f9d2c41d0e1f312458",
+    "limits": "cb1e5d7bc30d9e8d3aed50b380e226b303c48e31122c1924c437896387dba69a",
+    "log": "31c08f92e7ed3106bc2236f15c98e9e0a14b055ac08b02bb407a8dcd6e49a603",
+    "policy": "4f1fc304e7e41e03da18af8b1cf4e75afd3148d0d48c56e8ffe554aea53d7e7f",
+    "replies": "92656106591d3ee00f68b3c69c8b97990d560291e3634f868542922190a77d14",
+    "route": "049dbcb723d29ddb03cdcde1e25ff985457277157959d1bc88874b7a17f062ea",
+    "scope": "b7ce1918e597e43be096353dbde029fcaddf84b518ecae28e390069641170265",
+    "source": "cf7381dd416f0e7e0b836fdf361e6b8e04666e4e53ca639734cd272a5faa4b1c"
+  },
+  "job_deadline": "2026-12-18T12:16:00+00:00",
+  "labels": {
+    "bundle_id": "unread-target",
+    "scripted": true,
+    "simulated_clock": true
+  },
+  "limits": {
+    "max_requests": 6,
+    "max_seconds": 45
+  },
+  "log": {
+    "cleaner_version": "clean-v1",
+    "evidence_ids": [
+      "E1"
+    ],
+    "failing_path": null,
+    "head_sha": "1111111111111111111111111111111111111111",
+    "repo": "org/blanket-drive",
+    "text": "tests/test_allocation.py:12: AssertionError: can_allocate(12, 12) returned False\n"
+  },
+  "policy": {
+    "repo": "org/blanket-drive",
+    "repository_id": "1001"
+  },
+  "replies": [
+    {
+      "input_tokens": 300,
+      "output_tokens": 20,
+      "stop": "tool_use",
+      "tools": [
+        {
+          "id": "call_1",
+          "input": {},
+          "name": "read_diff"
+        }
+      ]
+    },
+    {
+      "input_tokens": 600,
+      "output_tokens": 90,
+      "stop": "tool_use",
+      "tools": [
+        {
+          "id": "call_3",
+          "input": {
+            "new_content": "\"\"\"Blanket drive allocation helper.\n\nSynthetic pilot fixture for DeployBrain review demos.\n\"\"\"\n\n\ndef can_allocate(requested, available):\n    \"\"\"Return True when requested blankets fit within remaining stock.\"\"\"\n    return requested <= available\n",
+            "path": "src/dispatch/allocation.py"
+          },
+          "name": "propose_fix"
+        }
+      ]
+    }
+  ],
+  "review_closes_at": "2026-12-18T12:15:00+00:00",
+  "route": {
+    "category": "test_failure",
+    "confidence": null,
+    "eligible": true,
+    "evidence_ids": [
+      "E1"
+    ],
+    "mode": "rule_preview",
+    "model_version": null,
+    "reason": null,
+    "threshold": null
+  },
+  "scope": {
+    "allowed_path": "src/dispatch/allocation.py",
+    "head_sha": "1111111111111111111111111111111111111111",
+    "incident_id": "replay-unread-target-1",
+    "repo": "org/blanket-drive",
+    "repository_id": "1001",
+    "run_attempt": 1,
+    "session_id": "sess-unread-target",
+    "workflow_run_id": "8002"
+  },
+  "source": {
+    "blob_id": "3ca57d40a7a43447d9ee2f3c38c770f913df614b",
+    "diff_text": "--- a/src/dispatch/allocation.py\n+++ b/src/dispatch/allocation.py\n@@ -8,2 +8,2 @@\n     \"\"\"Return True when requested blankets fit within remaining stock.\"\"\"\n-    return requested <= available\n+    return requested < available\n",
+    "file_text": "\"\"\"Blanket drive allocation helper.\n\nSynthetic pilot fixture for DeployBrain review demos.\n\"\"\"\n\n\ndef can_allocate(requested, available):\n    \"\"\"Return True when requested blankets fit within remaining stock.\"\"\"\n    return requested < available\n",
+    "mode": "100644",
+    "parent_sha": "2222222222222222222222222222222222222222",
+    "parent_text": "\"\"\"Blanket drive allocation helper.\n\nSynthetic pilot fixture for DeployBrain review demos.\n\"\"\"\n\n\ndef can_allocate(requested, available):\n    \"\"\"Return True when requested blankets fit within remaining stock.\"\"\"\n    return requested <= available\n",
+    "tree_sha": "3333333333333333333333333333333333333333"
+  }
+}
