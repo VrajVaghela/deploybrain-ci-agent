@@ -7,8 +7,11 @@ import os
 from dataclasses import dataclass
 from hashlib import sha256
 
+import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+
+from .github_logs import fetch_run_log
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -64,13 +67,23 @@ def failed_run(payload: dict) -> FailedRun | None:
         return None
 
 
+def collect(run: FailedRun) -> None:
+    """Retrieve the run's log after the delivery has been acknowledged."""
+    try:
+        raw = fetch_run_log(run.repo, run.workflow_run_id)
+    except httpx.HTTPError as error:
+        logger.error("log retrieval failed: run_id=%s %s", run.workflow_run_id, type(error).__name__)
+        return
+    logger.info("log retrieved: run_id=%s chars=%d", run.workflow_run_id, len(raw))
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @app.post("/webhook")
-async def webhook(request: Request) -> dict[str, bool]:
+async def webhook(request: Request, tasks: BackgroundTasks) -> dict[str, bool]:
     # The signature covers these exact bytes and is checked before they are parsed.
     body = await request.body()
     if not signature_ok(body, request.headers.get(SIGNATURE_HEADER)):
@@ -88,4 +101,5 @@ async def webhook(request: Request) -> dict[str, bool]:
             "failed run repository_id=%s workflow_run_id=%s run_attempt=%d repo=%s head_sha=%s",
             run.repository_id, run.workflow_run_id, run.run_attempt, run.repo, run.head_sha,
         )
+        tasks.add_task(collect, run)
     return {"received": True}
