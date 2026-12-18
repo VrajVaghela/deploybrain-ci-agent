@@ -1,0 +1,20 @@
+[project]
+name = "deploybrain"
+version = "0.1.0"
+description = "Classifies a failed CI build, investigates it under policy and hands a maintainer a reviewed candidate or a handoff."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "httpx",
+    "boto3",
+    "python-dotenv",
+    "scikit-learn",
+    "lightgbm",
+    "pandas",
+    "pyarrow",
+    "joblib",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
