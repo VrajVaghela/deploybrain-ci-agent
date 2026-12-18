@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 from .github_logs import fetch_run_log
+from .preprocessing import build_cleaned_log
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -68,13 +69,21 @@ def failed_run(payload: dict) -> FailedRun | None:
 
 
 def collect(run: FailedRun) -> None:
-    """Retrieve the run's log after the delivery has been acknowledged."""
+    """Retrieve the run's log and clean it, after the delivery is acknowledged."""
     try:
         raw = fetch_run_log(run.repo, run.workflow_run_id)
     except httpx.HTTPError as error:
         logger.error("log retrieval failed: run_id=%s %s", run.workflow_run_id, type(error).__name__)
         return
-    logger.info("log retrieved: run_id=%s chars=%d", run.workflow_run_id, len(raw))
+    log = build_cleaned_log(
+        run.repository_id, run.workflow_run_id, run.run_attempt, run.repo, run.head_sha, raw,
+    )
+    logger.info(
+        "cleaned incident_id=%s raw=%d text=%d reduction=%.1f%% failing_path=%s cleaner=%s",
+        log.incident_id, len(raw), len(log.text),
+        100 * (1 - len(log.text) / len(raw)) if raw else 0.0,
+        log.failing_path, log.cleaner_version,
+    )
 
 
 @app.get("/health")
