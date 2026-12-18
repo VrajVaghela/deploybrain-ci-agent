@@ -10,8 +10,8 @@ from sqlalchemy import Engine
 from deploybrain.agent.ports import Usage
 from deploybrain.contracts import AttemptKey
 from deploybrain.observability.events import LedgerEvents
-from deploybrain.observability.projections import events_after
-from deploybrain.observability.schema import events
+from deploybrain.observability.projections import events_after, list_incidents
+from deploybrain.observability.schema import events, incidents
 from deploybrain.observability.store import Store
 
 
@@ -88,3 +88,43 @@ def test_b3_events_after_cursor_latency(file_engine: Engine) -> None:
     p95 = _nearest_rank(samples_ms, 0.95)
     print(f"\nB3 (10k events, cursor=9990, n=25): p95={p95:.2f}ms (<=20)")
     assert p95 <= 20.0, f"B3 p95={p95:.2f}ms exceeded 20ms"
+
+
+@pytest.mark.perf
+def test_b4_list_incidents_1k_rows(file_engine: Engine) -> None:
+    store = Store(file_engine)
+    now = datetime.now(UTC)
+    rows = [
+        {
+            "incident_id": f"inc-{i}",
+            "namespace": "replay",
+            "repository_id": "100",
+            "workflow_run_id": str(i),
+            "run_attempt": 1,
+            "repo": "org/demo",
+            "head_sha": "a" * 40,
+            "failing_path": None,
+            "state": "preview_ready",
+            "reason": "preview_only",
+            "next_action": "Review preview.",
+            "s3_key": None,
+            "archive_sha256": None,
+            "cleaner_version": None,
+            "raw_chars": None,
+            "clean_chars": None,
+            "received_at": now,
+            "updated_at": now,
+            "finished_at": now,
+            "labels": {"scripted": True},
+        }
+        for i in range(1000)
+    ]
+    with file_engine.begin() as conn:
+        conn.execute(incidents.insert(), rows)
+
+    t0 = time.perf_counter()
+    got = list_incidents(store, limit=200)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert len(got) == 200
+    print(f"\nB4 (list_incidents limit=200, 1k rows): {elapsed_ms:.2f}ms (<=100)")
+    assert elapsed_ms <= 100.0, f"B4 {elapsed_ms:.2f}ms exceeded 100ms"

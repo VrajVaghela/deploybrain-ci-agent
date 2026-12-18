@@ -397,12 +397,25 @@ class Store:
 def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DeployBrain observability ledger CLI")
     parser.add_argument("--init", action="store_true", help="Create ledger schema idempotently")
+    parser.add_argument("--seed-demo", action="store_true", help="Seed 4 scripted replay incidents")
+    parser.add_argument("--demo-emit", metavar="INCIDENT_ID", help="Emit 10 live demo events (1/s)")
     args = parser.parse_args(argv)
-    if args.init:
+    if args.init or args.seed_demo or args.demo_emit:
         store = Store.from_env()
-        create_schema(store.engine)
-        store.engine.dispose()
-        return 0
+        try:
+            create_schema(store.engine)
+            if args.seed_demo:
+                from .seed import seed_demo
+
+                ids = seed_demo(store)
+                print("Seeded:", ", ".join(ids))
+            if args.demo_emit:
+                from .seed import demo_emit
+
+                demo_emit(store, args.demo_emit)
+            return 0
+        finally:
+            store.engine.dispose()
     parser.print_help()
     return 1
 
