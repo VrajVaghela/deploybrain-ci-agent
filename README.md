@@ -97,6 +97,16 @@ Use focused branches and include tests, observed results and limitations in each
 
 Track D adds a SQLAlchemy Core ledger (`src/deploybrain/observability/`), a fail-closed `LedgerEvents` sink, a token-protected read-only FastAPI router (`/api/v1/*`), a five-page Streamlit dashboard (`dashboard/`), CloudWatch metric publishing, deterministic offline bundle replay, and S3 recorded-input re-analysis.
 
+```mermaid
+flowchart LR
+  GH["GitHub Webhook + Logs (Track A)"] --> S3["S3 Archive (Track A)"]
+  GH --> CL["Classifier + Route (Track B)"]
+  CL --> AG["Bounded Bedrock Agent + V1-V9 (Track C)"]
+  AG -->|emit_step / Validation / Handoff| DB["SQLite/PostgreSQL Ledger + Replay (Track D)"]
+  DB --> API["GET /api/v1/* + Streamlit Dashboard (Track D)"]
+  DB -->|off-path| CW["CloudWatch Metrics (Track D)"]
+```
+
 ### Run locally
 
 ```powershell
