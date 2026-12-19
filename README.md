@@ -2,15 +2,48 @@
 
 DeployBrain helps a maintainer decide what to do when a GitHub Actions build fails just before a winter blanket pickup. The goal is to trace the failure to the exact commit, show a small evidence-backed fix when possible, and hand the incident to a person when the evidence or review time runs out.
 
-**Status** · Track C runs the bounded investigation, pinned Git reads and candidate validation offline. Synthetic fixtures exercise the [Bedrock Converse adapter](#offline-bedrock-converse) and [draft recovery](#offline-publication-simulation). The investigation returns a review preview or a handoff. Live publication is disabled. Team integration and live services remain pending.
+**Status** · The [offline worker](#run-the-offline-worker) takes a signed test delivery through the local classifier, investigation and validation to a durable preview or handoff. Synthetic fixtures also exercise the [Bedrock Converse adapter](#offline-bedrock-converse) and [draft recovery](#offline-publication-simulation) separately. Live publication is disabled.
 
 ## Start here
 
 Read the [shared project context](context/SHARED_CONTEXT.md) for the proposed contracts, acceptance cases, safety checks and team schedule. The first integration milestone uses synthetic data and requires no credentials.
 
+## Run the offline worker
+
+From the repository root with Python 3.12 and the project dependencies including the observability extra, run `python -m deploybrain.offline` with `src` on `PYTHONPATH`. No credentials, server, Docker or network are needed. The runner generates an ephemeral signing secret and posts to the shared webhook in process.
+
+For a fresh PowerShell environment, these commands use only an installed interpreter and packages already in the local uv cache. A machine with an empty cache needs the dependencies provisioned first. The dev and dashboard extras support the full test suite.
+
+```powershell
+$venv = Join-Path $env:TEMP "deploybrain-c6-$([guid]::NewGuid())"
+$python = Join-Path $venv "Scripts/python.exe"
+uv venv --offline --python 3.12 $venv
+uv pip install --offline --python $python -r pyproject.toml --extra observability --extra dev --extra dashboard
+$env:PYTHONPATH = "$PWD/src"
+& $python -m deploybrain.offline
+& $python -m deploybrain.offline --case preview
+& $python -m pytest -q tests/offline
+```
+
+The first run writes five JSON summaries and a dedicated SQLite file, `c6-offline.db`. The second command reports `duplicate: true` and the original counts. Supply `--database another-c6.db` to start fresh or `--case unread` to run a single case. Use the case names below.
+
+| Case | Scripted requests | Successful reads | Events | Persisted result |
+|---|---:|---:|---:|---|
+| `preview` | 3 | 2 | 12 | `preview_ready / preview_only`, E1–E3, V1–V9 pass, CI unknown |
+| `unread` | 2 | 1 | 5 | `needs_review / policy_rejected`, E1–E2, V3 fails, V4–V9 skipped |
+| `closed` | 0 | 0 | 0 | `needs_review / review_closed` at the simulated cutoff |
+| `low` | 0 | 0 | 0 | `needs_review / low_confidence`, about 0.729 against 0.75 |
+| `unsupported` | 3 | 2 | 12 | `needs_review / policy_rejected`, V9 fails on a broader pytest log |
+
+The [worker](src/deploybrain/offline/worker.py) checks the repository, run, attempt and failing SHA against its [fixture](src/deploybrain/offline/fixtures.py). The cleaner processes raw fixture text and the checked-in classifier scores the original error window. The clock, provider replies, token counts and Git objects are synthetic. The real pinned reader and validator share one fresh session. Only a passing preview retains a comparison and candidate digest. No candidate executes.
+
+The `offline` namespace ignores environment pricing, CloudWatch and the live database URL. A SQLite transaction commits the supplied delivery ID, exact body digest, incident, route, safe steps, outcome and telemetry together. A conflicting reuse returns 409. Different deliveries of one attempt share the result. A failed database write rolls back for redelivery. The [integration tests](tests/offline/test_worker.py) cover races, restart, faults and bounded provider retries.
+
+This synchronous transaction is specific to local fixtures. The normal ingestion service still stops at routing. Live attempt-specific log retrieval, durable job leases, independent CI and live provider qualification remain open. There is no publication path in this worker.
+
 ## Run the offline investigation tests
 
-From the repository root with Python 3.12 and pytest installed, run `python -m pytest -q`. To run just the [paired unread challenge and control](tests/policy/test_validation.py), use `python -m pytest -q tests/policy -k t23`. The [fixtures](tests/agent/fakes.py) use synthetic logs and source, a simulated clock, scripted replies and an in-memory recorder. There is no writer.
+From the repository root with the environment above, run `& $python -m pytest -q`. To run just the [paired unread challenge and control](tests/policy/test_validation.py), use `& $python -m pytest -q tests/policy -k t23`. The [fixtures](tests/agent/fakes.py) use synthetic logs and source, a simulated clock, scripted replies and an in-memory recorder. There is no writer.
 
 | Scripted case | Requests | Reads | Result at the worker boundary |
 |---|---:|---:|---|

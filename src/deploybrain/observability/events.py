@@ -1,7 +1,6 @@
 """Event sink implementations matching deploybrain.agent.ports.Events."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
@@ -81,12 +80,12 @@ class LedgerEvents:
         usage: Usage | None,
     ) -> None:
         truncated = summary[:MAX_SUMMARY_CHARS]
-        now = datetime.now(UTC)
+        now = self._store.now()
         usage_ordinal = usage.ordinal if usage is not None else None
         input_tokens = usage.input_tokens if usage is not None else None
         output_tokens = usage.output_tokens if usage is not None else None
 
-        with self._store.engine.begin() as conn:
+        with self._store.write() as conn:
             stmt = select(incidents.c.incident_id).where(
                 incidents.c.incident_id == incident_id
             )

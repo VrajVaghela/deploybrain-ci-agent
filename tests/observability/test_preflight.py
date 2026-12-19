@@ -36,6 +36,10 @@ def test_preflight_all_pass_masks_account_id(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_preflight_fails_when_localstack_or_sqlite(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    def unavailable(*args, **kwargs):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(boto3, "client", unavailable)
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://localhost:4566")
     monkeypatch.setenv("DATABASE_URL", "sqlite:///./deploybrain.db")
     monkeypatch.setenv("CLOUDWATCH_ENABLED", "0")

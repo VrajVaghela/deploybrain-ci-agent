@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from deploybrain.ingestion.classify_route import (
-    ELIGIBLE, LABEL_MAP, MODE, MODEL_VERSION, THRESHOLD, _CLASSES, classify,
+    ELIGIBLE, LABEL_MAP, MODE, MODEL_VERSION, PILOT_MODEL, THRESHOLD, _model, classify,
 )
 from deploybrain.ingestion.preprocessing import extract_error_window
 
@@ -12,7 +12,7 @@ REAL = (Path(__file__).parent / "real_run_log.txt").read_text(encoding="utf-8")
 
 def test_every_trained_class_has_a_documented_counterpart():
     """A class the model can emit but the map omits would silently become other."""
-    assert set(_CLASSES) <= set(LABEL_MAP)
+    assert set(_model(PILOT_MODEL).classes_) <= set(LABEL_MAP)
 
 
 def test_the_mapped_vocabulary_is_the_documented_one():

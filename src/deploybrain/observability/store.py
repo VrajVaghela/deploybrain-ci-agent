@@ -3,10 +3,12 @@
 import argparse
 import logging
 import os
+from collections.abc import Callable
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import Engine, create_engine, event, func, select
+from sqlalchemy import Connection, Engine, create_engine, event, func, select
 from sqlalchemy.exc import IntegrityError
 
 from deploybrain.contracts import AttemptKey, CleanedLog, Handoff, Route, Validation
@@ -18,7 +20,7 @@ from .states import next_action as derive_next_action
 logger = logging.getLogger("deploybrain.observability")
 
 DEFAULT_DATABASE_URL = "sqlite:///./deploybrain.db"
-VALID_NAMESPACES = frozenset({"live", "replay"})
+VALID_NAMESPACES = frozenset({"live", "replay", "offline"})
 
 
 class DeliveryConflict(Exception):
@@ -61,8 +63,44 @@ def _make_engine(url: str) -> Engine:
 class Store:
     """Short-transaction ledger wrapper. Network calls never occur inside Store."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, *, now: Callable[[], datetime] = _now) -> None:
         self.engine = engine
+        self.now = now
+        self._connection: Connection | None = None
+        self._write_error: Exception | None = None
+
+    def read(self):
+        return nullcontext(self._connection) if self._connection is not None else self.engine.connect()
+
+    @contextmanager
+    def write(self):
+        if self._connection is None:
+            with self.engine.begin() as conn:
+                yield conn
+            return
+        try:
+            yield self._connection
+        except Exception as exc:
+            # investigate/validate deliberately convert sink errors to a stop.
+            # A partially recorded offline attempt must still roll back.
+            self._write_error = exc
+            raise
+
+    @contextmanager
+    def offline_attempt(self, now: Callable[[], datetime]):
+        """Serialize local fixtures and commit receipt, work and telemetry together.
+
+        Only for in-process scripted I/O. Live calls must never hold a DB lock.
+        """
+        if self.engine.dialect.name != "sqlite" or self._connection is not None:
+            raise ValueError("offline attempts require a standalone SQLite store")
+        with self.engine.begin() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            attempt = Store(self.engine, now=now)
+            attempt._connection = conn
+            yield attempt
+            if attempt._write_error is not None:
+                raise attempt._write_error
 
     @classmethod
     def from_env(cls, url: str | None = None) -> "Store":
@@ -79,9 +117,9 @@ class Store:
         """Record a webhook delivery digest once; raise on conflicting reuse."""
         if not delivery_id or not body_sha256:
             raise ValueError("delivery_id and body_sha256 are required")
-        ts = _utc(received_at) or _now()
+        ts = _utc(received_at) or self.now()
         try:
-            with self.engine.begin() as conn:
+            with self.write() as conn:
                 existing = conn.execute(
                     select(deliveries.c.body_sha256).where(
                         deliveries.c.delivery_id == delivery_id
@@ -100,13 +138,15 @@ class Store:
                 )
                 return "new"
         except IntegrityError:
-            with self.engine.begin() as conn:
+            with self.write() as conn:
                 existing = conn.execute(
                     select(deliveries.c.body_sha256).where(
                         deliveries.c.delivery_id == delivery_id
                     )
                 ).first()
-                if existing is not None and existing.body_sha256 == body_sha256:
+                if existing is None:
+                    raise
+                if existing.body_sha256 == body_sha256:
                     return "duplicate"
                 raise DeliveryConflict(f"conflicting digest for delivery_id={delivery_id}") from None
 
@@ -148,9 +188,9 @@ class Store:
         else:
             raise TypeError(f"expected CleanedLog or AttemptKey, got {type(source).__name__}")
 
-        ts = _utc(received_at) or _now()
+        ts = _utc(received_at) or self.now()
         try:
-            with self.engine.begin() as conn:
+            with self.write() as conn:
                 existing = conn.execute(
                     select(incidents.c.incident_id).where(
                         incidents.c.namespace == namespace,
@@ -198,7 +238,7 @@ class Store:
                 logger.info("incident opened incident_id=%s namespace=%s", inc_id, namespace)
                 return inc_id
         except IntegrityError:
-            with self.engine.begin() as conn:
+            with self.write() as conn:
                 existing = conn.execute(
                     select(incidents.c.incident_id).where(
                         incidents.c.namespace == namespace,
@@ -221,8 +261,8 @@ class Store:
         at: datetime | None = None,
     ) -> None:
         """Advance an incident along an allowed lifecycle edge, recording history."""
-        ts = _utc(at) or _now()
-        with self.engine.begin() as conn:
+        ts = _utc(at) or self.now()
+        with self.write() as conn:
             stmt = select(
                 incidents.c.state,
                 incidents.c.reason,
@@ -288,7 +328,7 @@ class Store:
         clean_chars: int,
     ) -> None:
         """Persist safe archive metadata (never the raw log body)."""
-        with self.engine.begin() as conn:
+        with self.write() as conn:
             result = conn.execute(
                 incidents.update()
                 .where(incidents.c.incident_id == incident_id)
@@ -297,7 +337,7 @@ class Store:
                     archive_sha256=archive_sha256,
                     raw_chars=raw_chars,
                     clean_chars=clean_chars,
-                    updated_at=_now(),
+                    updated_at=self.now(),
                 )
             )
             if result.rowcount == 0:
@@ -315,7 +355,7 @@ class Store:
             "reason": route.reason,
             "evidence_ids": list(route.evidence_ids),
         }
-        with self.engine.begin() as conn:
+        with self.write() as conn:
             inc = conn.execute(
                 select(incidents.c.incident_id).where(
                     incidents.c.incident_id == route.incident_id
@@ -341,14 +381,14 @@ class Store:
         val_values = {
             "reason": validation.reason,
             "policy_version": validation.policy_version,
-            "candidate_digest": validation.candidate_digest,
+            "candidate_digest": validation.candidate_digest if safe_diff else None,
             "safe_diff": safe_diff,
             "added": validation.added,
             "removed": validation.removed,
             "hunks": validation.hunks,
             "ci": validation.ci,
         }
-        with self.engine.begin() as conn:
+        with self.write() as conn:
             inc = conn.execute(
                 select(incidents.c.incident_id).where(incidents.c.incident_id == incident_id)
             ).first()
@@ -408,7 +448,11 @@ class Store:
         if detail is None:
             raise UnknownIncident(f"unknown incident_id={incident_id}")
         ev_rows = events_after(self, incident_id, after=0, limit=500)
-        resolved_rates = rates if rates is not None else rates_from_env()
+        if detail.namespace == "offline":
+            # Synthetic usage must never inherit a price or a publisher.
+            resolved_rates = None
+        else:
+            resolved_rates = rates if rates is not None else rates_from_env()
         row = incident_metrics(detail, ev_rows, resolved_rates)
 
         values = {
@@ -421,7 +465,7 @@ class Store:
             "rates_as_of": row.rates_as_of,
             "published_at": None,
         }
-        with self.engine.begin() as conn:
+        with self.write() as conn:
             existing = conn.execute(
                 select(telemetry.c.incident_id).where(telemetry.c.incident_id == incident_id)
             ).first()
@@ -434,10 +478,13 @@ class Store:
                     .values(**values)
                 )
 
+        if detail.namespace == "offline":
+            return row
+
         pub = publisher if publisher is not None else publisher_from_env()
         if pub.publish(detail, row):
             pub_time = _now()
-            with self.engine.begin() as conn:
+            with self.write() as conn:
                 conn.execute(
                     telemetry.update()
                     .where(telemetry.c.incident_id == incident_id)

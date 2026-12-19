@@ -220,7 +220,7 @@ def list_incidents(
     if state is not None:
         stmt = stmt.where(incidents.c.state == state)
 
-    with store.engine.connect() as conn:
+    with store.read() as conn:
         rows = conn.execute(stmt).all()
     return [
         IncidentRow(
@@ -244,7 +244,7 @@ def list_incidents(
 
 def incident_detail(store: Store, incident_id: str) -> IncidentDetail | None:
     """Return full safe detail for one incident, or None if not found."""
-    with store.engine.connect() as conn:
+    with store.read() as conn:
         inc = conn.execute(
             select(incidents).where(incidents.c.incident_id == incident_id)
         ).first()
@@ -393,7 +393,7 @@ def events_after(
         .order_by(events.c.seq.asc())
         .limit(bounded)
     )
-    with store.engine.connect() as conn:
+    with store.read() as conn:
         rows = conn.execute(stmt).all()
     return [
         EventRow(
@@ -416,7 +416,7 @@ def events_after(
 def triage_queue(store: Store, *, limit: int = 200) -> list[TriageItem]:
     """List incidents awaiting human review, newest first, with first failed check."""
     bounded = max(1, min(limit, 1000))
-    with store.engine.connect() as conn:
+    with store.read() as conn:
         inc_rows = conn.execute(
             select(
                 incidents.c.incident_id,
@@ -477,7 +477,7 @@ def telemetry_summary(store: Store, *, namespace: str = "live") -> TelemetrySumm
     """Aggregate latency percentiles, tokens, and known/unknown costs per namespace."""
     from .telemetry import percentile
 
-    with store.engine.connect() as conn:
+    with store.read() as conn:
         rows = conn.execute(
             select(
                 telemetry.c.e2e_ms,
