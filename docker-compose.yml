@@ -12,6 +12,7 @@ services:
 
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-deploybrain}
       # The official image requires a password when creating the data directory.
@@ -28,6 +29,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
@@ -35,16 +37,21 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-deploybrain-logs}
+      # Empty on EC2, so boto3 reaches real S3. Set to http://localstack:4566
+      # locally: the archive is reached container to container, not from the host.
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL-}
       CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-0}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET-}
       GITHUB_TOKEN: ${GITHUB_TOKEN-}
       DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN-}
+    # Deliberately not service_healthy: a verified delivery must still be
+    # accepted when the ledger is down. The write in collect() is non-fatal.
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
 
   dashboard:
     build: .
+    restart: unless-stopped
     command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
     ports:
       - "127.0.0.1:8501:8501"

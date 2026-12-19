@@ -1,0 +1,5 @@
+# Shell scripts run on Linux in containers and on EC2. A CRLF shebang makes
+# the kernel look for an interpreter that does not exist, so pin them to LF.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
