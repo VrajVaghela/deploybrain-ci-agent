@@ -30,10 +30,17 @@
       "Effect": "Allow",
       "Action": ["cloudwatch:PutMetricData", "cloudwatch:ListMetrics"],
       "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel"],
+      "Resource": "arn:aws:bedrock:us-east-1::foundation-model/<BEDROCK_MODEL_ID>"
     }
   ]
 }
 ```
+
+> Replace `<BEDROCK_MODEL_ID>` with the chosen model ID if live Bedrock investigation is enabled; omit or leave unused while running offline.
 
 ## 2. EC2 Instance & Security Group
 
@@ -70,10 +77,18 @@ CLOUDWATCH_ENABLED=1
 
 ## 4. Start & Verify (Gate G7)
 
+On **EC2** (with `docker-compose.aws.yml` enabling the `awslogs` driver):
+
 ```bash
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build
 docker compose exec app python -m deploybrain.observability.store --init
 docker compose exec app python -m deploybrain.observability.preflight
+```
+
+On a **local laptop** (without AWS credentials, starting LocalStack too):
+
+```bash
+docker compose --profile local up -d
 ```
 
 All `preflight` checks must print `PASS` (with STS account masked to last 4 digits).

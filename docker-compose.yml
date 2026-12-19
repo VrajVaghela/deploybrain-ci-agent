@@ -35,20 +35,13 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-deploybrain-logs}
-      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-1}
+      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-0}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET-}
       GITHUB_TOKEN: ${GITHUB_TOKEN-}
       DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN-}
-      CLASSIFIER_PATH: ${CLASSIFIER_PATH:-ml/classifier.joblib}
     depends_on:
       postgres:
         condition: service_healthy
-    logging:
-      driver: awslogs
-      options:
-        awslogs-region: ${AWS_REGION:-us-east-1}
-        awslogs-group: /deploybrain/app
-        awslogs-create-group: "true"
 
   dashboard:
     build: .
@@ -60,7 +53,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-deploybrain-logs}
-      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-1}
+      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-0}
     depends_on:
       postgres:
         condition: service_healthy
