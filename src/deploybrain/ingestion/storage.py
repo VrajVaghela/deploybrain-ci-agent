@@ -33,5 +33,9 @@ def archive_raw_log(incident_id: str, raw_log: str) -> str:
         Bucket=bucket, Key=key,
         Body=raw_log.encode("utf-8"),
         ContentType="text/plain; charset=utf-8",
+        # The bucket's own default would cover this, but a raw attempt log is
+        # exactly what must never land unencrypted because a bucket was
+        # replaced. Ask for it per object as well.
+        ServerSideEncryption="AES256",
     )
     return f"s3://{bucket}/{key}"

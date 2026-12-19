@@ -8,6 +8,59 @@ DeployBrain helps a maintainer decide what to do when a GitHub Actions build fai
 
 Read the [shared project context](context/SHARED_CONTEXT.md) for the proposed contracts, acceptance cases, safety checks and team schedule. The first integration milestone uses synthetic data and requires no credentials.
 
+## Architecture
+
+One verified delivery is the only thing that starts work. Each gate below either advances the incident or ends it with a reason, and every check that costs nothing runs before the one that costs money.
+
+```mermaid
+flowchart TB
+  subgraph TA["Track A · Ingestion and infrastructure"]
+    WH["POST /webhooks/github<br/>HMAC-SHA256 over the raw bytes"]
+    DUP{"delivery already<br/>claimed?"}
+    LOG["GitHub Actions run log"]
+    S3[("S3 · private, encrypted")]
+    CLEAN["error window, noise stripped<br/>worker copy capped at 8 KiB"]
+  end
+  subgraph TB2["Track B · Classification"]
+    CLF["TF-IDF + LightGBM<br/>ten trained classes to six"]
+    GATE{"eligible?<br/>confidence ≥ 0.75"}
+  end
+  subgraph TC["Track C · Agent and safety"]
+    POL{"pilot policy<br/>supports this log?"}
+    AG["bounded Bedrock loop<br/>pinned reads · 6 calls · 45 s"]
+    VAL["deterministic validation"]
+  end
+  subgraph TD["Track D · Observability, replay and delivery"]
+    LED[("incident ledger")]
+    API["GET /api/v1/* · Streamlit dashboard"]
+    CW["CloudWatch metrics"]
+  end
+  STOP(["no further work · 200"])
+  HUMAN(["handoff to a maintainer"])
+  DRAFT(["reviewed draft preview"])
+
+  WH --> DUP
+  DUP -->|yes| STOP
+  DUP -->|"no · 202 accepted"| LOG
+  LOG --> S3
+  LOG --> CLEAN --> CLF --> GATE
+  GATE -->|no| HUMAN
+  GATE -->|yes| POL
+  POL -->|"no · nothing spent"| HUMAN
+  POL -->|yes| AG --> VAL
+  VAL --> DRAFT
+  VAL --> HUMAN
+  CLEAN -.-> LED
+  GATE -.-> LED
+  AG -.->|emit_step| LED
+  VAL -.-> LED
+  HUMAN -.-> LED
+  LED --> API
+  LED -.->|off-path| CW
+```
+
+No auto-merge, deployment or dispatch authorization: the furthest the agent reaches is a draft a maintainer still has to accept.
+
 ## Run the offline worker
 
 From the repository root with Python 3.12 and the project dependencies including the observability extra, run `python -m deploybrain.offline` with `src` on `PYTHONPATH`. No credentials, server, Docker or network are needed. The runner generates an ephemeral signing secret and posts to the shared webhook in process.

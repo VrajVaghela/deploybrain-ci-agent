@@ -1,0 +1,37 @@
+# The image needs pyproject.toml, README.md, src/, dashboard/ and ml/ only.
+# Everything else is kept out of the build context: it slows the upload on a
+# small instance, and secrets must never be sent to the daemon at all.
+
+.env
+.env.*
+*.pem
+*.key
+
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+tests
+benchmark
+context
+docs
+ops
+.github
+*.md
+!README.md
+
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml
+
+*.db
+*.sqlite*
+.idea
+.vscode
