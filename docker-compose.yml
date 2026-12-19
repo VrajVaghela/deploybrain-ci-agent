@@ -1,6 +1,7 @@
 services:
   localstack:
     image: localstack/localstack:3
+    profiles: ["local"]
     ports:
       - "4566:4566"
     environment:
@@ -17,8 +18,37 @@ services:
       # Inherit it only when supplied, so LocalStack can also run on its own.
       POSTGRES_PASSWORD:
       POSTGRES_DB: ${POSTGRES_DB:-deploybrain}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-deploybrain} -d $${POSTGRES_DB:-deploybrain}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-deploybrain}@postgres:5432/${POSTGRES_DB:-deploybrain}}
+      PGPASSWORD: ${POSTGRES_PASSWORD-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-deploybrain-logs}
+      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-1}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN-}
+      DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN-}
+      CLASSIFIER_PATH: ${CLASSIFIER_PATH:-ml/classifier.joblib}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-us-east-1}
+        awslogs-group: /deploybrain/app
+        awslogs-create-group: "true"
 
   dashboard:
     build: .
@@ -29,9 +59,11 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-deploybrain}@postgres:5432/${POSTGRES_DB:-deploybrain}}
       PGPASSWORD: ${POSTGRES_PASSWORD-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
-      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-0}
+      S3_BUCKET: ${S3_BUCKET:-deploybrain-logs}
+      CLOUDWATCH_ENABLED: ${CLOUDWATCH_ENABLED:-1}
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
