@@ -2,7 +2,7 @@
 
 DeployBrain helps a maintainer decide what to do when a GitHub Actions build fails just before a winter blanket pickup. The goal is to trace the failure to the exact commit, show a small evidence-backed fix when possible, and hand the incident to a person when the evidence or review time runs out.
 
-**Status** · The [offline worker](#run-the-offline-worker) takes a signed test delivery through the local classifier, investigation and validation to a durable preview or handoff. Synthetic fixtures also exercise the [Bedrock Converse adapter](#offline-bedrock-converse) and [draft recovery](#offline-publication-simulation) separately. Live publication is disabled.
+**Status** · The [offline worker](#run-the-offline-worker) takes a signed test delivery through the local classifier, investigation and validation to a durable preview or handoff. The separate [Bedrock pilot](#run-the-synthetic-bedrock-pilot) supports opt-in live inference on synthetic data. Only offline tests have been verified. Live publication is disabled.
 
 ## Start here
 
@@ -41,6 +41,36 @@ The `offline` namespace ignores environment pricing, CloudWatch and the live dat
 
 This synchronous transaction is specific to local fixtures. The normal ingestion service still stops at routing. Live attempt-specific log retrieval, durable job leases, independent CI and live provider qualification remain open. There is no publication path in this worker.
 
+## Run the synthetic Bedrock pilot
+
+Follow the [AWS setup guide](docs/track-c/aws-bedrock-setup.md) first. Use the same Python 3.12 environment, observability extra and `PYTHONPATH` as the offline worker. The preflight uses local files only and needs no AWS profile or budget.
+
+```powershell
+python -m deploybrain.bedrock preflight
+```
+
+Only after account, privacy and spending approval, set `AWS_PROFILE` for your approved identity and set **both** `DEPLOYBRAIN_BEDROCK_RUN_NANOS` and `DEPLOYBRAIN_BEDROCK_DAY_NANOS` to approved positive integer USD nanodollars (1 USD = 1,000,000,000). Each command below authorizes a separate paid operation. Check for `qualified` before running the second.
+
+```powershell
+python -m deploybrain.bedrock qualify --authorize-live
+python -m deploybrain.bedrock investigate --authorize-live
+```
+
+| Command | Maximum Converse requests | Output tokens per request | Reservation in USD nanodollars |
+|---|---:|---:|---:|
+| qualify | 2 | 128 | 1,501,440 |
+| investigate | 3 | 1,024 | 2,897,280 |
+
+The dedicated local ledger is `~/.deploybrain/c7-bedrock.sqlite3`. Use the same local user, AWS profile and UTC day for both commands. The only runtime action is [bedrock:InvokeModel](https://docs.aws.amazon.com/boto3/latest/reference/services/bedrock-runtime/client/converse.html) on the in-region model `amazon.nova-lite-v1:0` in `us-east-1` and the account's default project. No streaming, CountTokens, GitHub access or publication.
+
+- **Preflight** checks the synthetic source and classifier digests, route, pinned reads and local SDK schemas. It creates no AWS client or ledger.
+- **Qualification** requires one `read_code` tool request and a clean end turn echoing a fresh synthetic code from its correlated result. The latest qualification must succeed for the selected profile, target and prompt version that UTC day. The local profile check cannot verify the AWS account. Confirm the active identity separately as described in the guide.
+- **Investigation** uses the C6 pilot with a real clock, C4 provider, synthetic Git objects and same-session V1–V9 checks. A valid proposal yields `preview_ready` with a safe diff and CI unknown. A refusal yields `needs_review`. No webhook, offline delivery, dashboard or replay triggers this command. Each invocation is separate and can incur charges.
+
+The [budget ledger](src/deploybrain/bedrock/budget.py) commits the entire reservation before client creation and admits one active command. The worker has 45 seconds including SDK setup, with one SDK attempt per request. The [Nova adapter](src/deploybrain/bedrock/nova.py) limits serialized requests to 4,096 ASCII bytes and reserves 12,000 input tokens each. This is a conservative allowance for fixed fixtures, without an exact tokenizer. It uses the [regional price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/us-east-1/index.json) checked 19 December 2026 at 60 input and 240 output USD nanodollars per token. Confirm pricing before use.
+
+Complete standard uncached usage releases unused funds. Unknown cost keeps the full debit. An unsettled command or observed token overrun locks new work for that UTC day. Protect the ledger and reconcile charges before retrying. These limits apply only to this local ledger. Run `python -m pytest -q tests/bedrock` for [offline SDK and safety tests](tests/bedrock/).
+
 ## Run the offline investigation tests
 
 From the repository root with the environment above, run `& $python -m pytest -q`. To run just the [paired unread challenge and control](tests/policy/test_validation.py), use `& $python -m pytest -q tests/policy -k t23`. The [fixtures](tests/agent/fakes.py) use synthetic logs and source, a simulated clock, scripted replies and an in-memory recorder. There is no writer.
@@ -64,7 +94,7 @@ The worker supplies a fresh provider for each session with the same scope, clock
 - Allocate a [meter](src/deploybrain/agent/meter.py) from the remaining incident and daily allowances. Supply dated uncached rates in billionths of a US dollar per token. Reserve up to 12,000 input and 3,000 output tokens per call within 48,000 input and 6,000 output per incident. Missing or unsupported usage keeps the full reservation and leaves estimated cost unknown. A local denial can consume a guard ordinal before dispatch. Count actual attempts from `meter.measurements`, which also includes late responses.
 - An outage, timeout or service denial produces `provider_unavailable`. Local limit failures produce `budget_exhausted`. Malformed or truncated tool output produces `tool_denied`. A clean end without a proposal produces `no_proposal`. Only a proposal enters candidate review, where an unread target produces `policy_rejected`.
 
-There is no live profile or default client. The local meter covers one worker. Live qualification still requires separate authorization, approved account settings, model and region, privacy review, a verified token counter and prices, durable budget reservations and an enforceable end-to-end I/O deadline. Synthetic results establish no model quality, latency or AWS charges.
+The adapter has no default client. Only the [standalone pilot](#run-the-synthetic-bedrock-pilot) supplies a live client after explicit authorization. Synthetic results establish no model quality, latency or AWS charges.
 
 ### Candidate review
 
