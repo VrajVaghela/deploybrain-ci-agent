@@ -2,15 +2,19 @@
 
 import io
 import json
+import os
 import socket
 import time
+from hashlib import sha256
 from pathlib import Path
+from uuid import uuid4
 
 import boto3
 import pytest
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
+from deploybrain.ingestion.storage import archive_raw_log
 from deploybrain.observability.projections import events_after, incident_detail
 from deploybrain.observability.replay import (
     ArchiveNotFound,
@@ -180,4 +184,34 @@ def test_replay_cli_list_and_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.integration
 def test_s3_reanalyze_localstack(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
-    pytest.skip("LocalStack integration test requires Docker")
+    port = os.getenv("TEST_LOCALSTACK_PORT")
+    if not port:
+        pytest.skip("Set TEST_LOCALSTACK_PORT to a local S3 emulator's port")
+    assert port.isascii() and port.isdecimal() and 1 <= int(port) <= 65535
+    endpoint = f"http://127.0.0.1:{int(port)}"
+    bucket = f"deploybrain-test-{uuid4().hex}"
+    for key in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SESSION_TOKEN", "CLASSIFIER_PATH"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    monkeypatch.setenv("S3_ENDPOINT_URL", endpoint)
+    monkeypatch.setenv("S3_BUCKET", bucket)
+    client = boto3.client("s3", endpoint_url=endpoint, region_name="us-east-1")
+    raw = "tests/test_allocation.py:12: AssertionError: can_allocate(12, 12) returned False\n"
+    client.create_bucket(Bucket=bucket)
+    try:
+        assert archive_raw_log("8001", raw) == f"s3://{bucket}/logs/8001.txt"
+        replay_id = reanalyze("8001", store)
+        detail = incident_detail(store, replay_id)
+        assert detail is not None and detail.namespace == "replay"
+        assert detail.archive_sha256 == sha256(raw.encode()).hexdigest()
+        assert detail.route is not None and detail.route.category == "test_failure"
+        assert (detail.state, detail.reason) == ("needs_review", "recorded_input_preview")
+        with pytest.raises(ArchiveNotFound):
+            reanalyze("missing", store)
+    finally:
+        client.delete_object(Bucket=bucket, Key="logs/8001.txt")
+        client.delete_bucket(Bucket=bucket)

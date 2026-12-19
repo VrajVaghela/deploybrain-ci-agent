@@ -94,6 +94,30 @@ The `offline` namespace ignores environment pricing, CloudWatch and the live dat
 
 This synchronous transaction is specific to local fixtures. The normal ingestion service can now hand off a routed incident or investigate it when the repository, evidence, model and budget meet its requirements. Live attempt-specific log retrieval, durable job leases, independent CI and live provider qualification remain open. There is no publication path in this worker.
 
+### Check S3 locally without an AWS account
+
+The optional integration test archives a synthetic failure with the ingestion service, retrieves it through the replay service, verifies the digest and route, then deletes its temporary object and bucket. It accepts only a loopback port and uses test credentials. With Docker running and the Python environment above, start a disposable LocalStack instance in PowerShell.
+
+```powershell
+$previousPort = $env:TEST_LOCALSTACK_PORT
+$container = docker run --rm -d -e SERVICES=s3 -e DISABLE_EVENTS=1 -e SKIP_SSL_CERT_DOWNLOAD=1 -p 127.0.0.1::4566 localstack/localstack:3
+if ($LASTEXITCODE -ne 0) { throw 'LocalStack failed to start' }
+try {
+    $env:TEST_LOCALSTACK_PORT = (docker port $container 4566/tcp).Split(':')[-1]
+    # Wait for LocalStack to finish starting before the archive request.
+    foreach ($attempt in 1..30) {
+        if (docker logs $container 2>&1 | Select-String '^Ready\.') { break }
+        Start-Sleep -Seconds 1
+    }
+    & $python -m pytest -q tests/observability/test_replay.py -k localstack
+} finally {
+    $env:TEST_LOCALSTACK_PORT = $previousPort
+    docker stop $container
+}
+```
+
+This checks the local S3 archive and replay path only. It makes no Bedrock request.
+
 ## Run the synthetic Bedrock pilot
 
 Follow the [AWS setup guide](docs/track-c/aws-bedrock-setup.md) first. Use the same Python 3.12 environment, observability extra and `PYTHONPATH` as the offline worker. The preflight uses local files only and needs no AWS profile or budget.
