@@ -14,7 +14,7 @@ BODY = json.dumps(SAMPLE).encode()
 
 def test_a_correct_signature_is_accepted():
     response = client.post("/webhook", content=BODY, headers=signed(BODY))
-    assert response.status_code == 200 and response.json() == {"received": True}
+    assert response.status_code == 202 and response.json() == {"received": True}
 
 
 def test_a_tampered_body_is_rejected():
@@ -63,4 +63,4 @@ def test_the_signature_covers_the_exact_bytes_not_the_parsed_value():
     reordered = json.dumps(SAMPLE, sort_keys=True).encode()
     assert reordered != BODY
     assert client.post("/webhook", content=reordered, headers=signed(BODY)).status_code == 401
-    assert client.post("/webhook", content=reordered, headers=signed(reordered)).status_code == 200
+    assert client.post("/webhook", content=reordered, headers=signed(reordered)).status_code == 202

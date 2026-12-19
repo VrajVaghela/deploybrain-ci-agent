@@ -60,10 +60,10 @@ def test_missing_field_is_ignored():
 def test_endpoint_accepts_a_failed_delivery():
     body = json.dumps(SAMPLE).encode()
     response = client.post("/webhook", content=body, headers=signed(body))
-    assert response.status_code == 200 and response.json() == {"received": True}
+    assert response.status_code == 202 and response.json() == {"received": True}
 
 
 def test_endpoint_accepts_an_unparseable_body():
     body = b"not json"
     response = client.post("/webhook", content=body, headers=signed(body))
-    assert response.status_code == 200 and response.json() == {"received": True}
+    assert response.status_code == 202 and response.json() == {"received": True}

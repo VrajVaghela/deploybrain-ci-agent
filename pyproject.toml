@@ -21,3 +21,5 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+observability = ["sqlalchemy>=2", "psycopg[binary]>=3"]
+dashboard = ["streamlit"]
