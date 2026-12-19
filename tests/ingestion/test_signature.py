@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from deploybrain.ingestion import main
+from deploybrain.ingestion import main, webhook
 from deploybrain.ingestion.main import app
 
 from .conftest import SAMPLE, SECRET, signed
@@ -55,7 +55,7 @@ def test_the_body_is_never_parsed_before_the_signature_verifies(monkeypatch):
     def refuse(payload):
         raise AssertionError("the payload was parsed before the signature verified")
 
-    monkeypatch.setattr(main, "failed_run", refuse)
+    monkeypatch.setattr(webhook, "failed_run", refuse)
     assert client.post("/webhook", content=BODY).status_code == 401
 
 

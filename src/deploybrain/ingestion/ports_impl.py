@@ -19,9 +19,9 @@ from datetime import UTC, datetime
 import httpx
 
 from deploybrain.agent.github import (
-    Blob, Change, Commit, Entry, GitHubSource, Tree,
+    Blob, Change, Commit, Entry, GitHubSource, ReadTransport, Tree,
 )
-from deploybrain.agent.ports import Ports, Provider, Scope, Session, Usage
+from deploybrain.agent.ports import Clock, Events, Ports, Provider, Scope, Session, Usage
 from deploybrain.contracts import CleanedLog
 
 from .classify_route import MODE, MODEL_VERSION, THRESHOLD
@@ -72,7 +72,7 @@ class LeaseGuard:
     threads can never be issued the same request number.
     """
 
-    def __init__(self, scope: Scope, clock: SystemClock, *, seconds: float = LEASE_SECONDS):
+    def __init__(self, scope: Scope, clock: Clock, *, seconds: float = LEASE_SECONDS):
         self.scope = scope
         self.clock = clock
         self.expires = clock.monotonic() + seconds
@@ -205,8 +205,8 @@ def build_scope(log: CleanedLog, session_id: str, allowed_path: str) -> Scope:
 
 def build_ports(
     scope: Scope, provider: Provider, *, token: str | None = None,
-    events: LoggingEvents | None = None, clock: SystemClock | None = None,
-    guard: LeaseGuard | None = None,
+    events: Events | None = None, clock: Clock | None = None,
+    guard: LeaseGuard | None = None, transport: ReadTransport | None = None,
 ) -> Ports:
     """Assemble one investigation's ports. Construct a fresh set per incident.
 
@@ -214,7 +214,8 @@ def build_ports(
     stamps them onto the Route, so `check_route` cannot see them disagree.
     """
     clock = clock or SystemClock()
-    transport = GitHubReadTransport(scope, token or os.environ["GITHUB_TOKEN"])
+    if transport is None:
+        transport = GitHubReadTransport(scope, token or os.environ["GITHUB_TOKEN"])
     return Ports(
         session=Session(scope),
         clock=clock,

@@ -4,6 +4,7 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 
+import httpx
 import pytest
 
 # pytest.ini puts src on the path; benchmark/ lives at the repository root.
@@ -18,6 +19,13 @@ SAMPLE = json.loads((Path(__file__).parent / "sample_workflow_run.json").read_te
 @pytest.fixture(autouse=True)
 def configured_secret(monkeypatch):
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+
+    # Signature and intake tests post valid failures. Never let their
+    # background tasks fall through to GitHub or an environment S3 bucket.
+    def no_remote_log(repo, run_id):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr("deploybrain.ingestion.main.fetch_run_log", no_remote_log)
 
 
 def signed(body: bytes, secret: str = SECRET) -> dict[str, str]:

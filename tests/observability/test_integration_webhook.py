@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from deploybrain.ingestion import main as ingestion_main
 from deploybrain.observability.projections import incident_detail
+from deploybrain.observability.schema import deliveries
 from deploybrain.observability.store import Store
 
 
@@ -65,6 +67,10 @@ def test_g6_signed_webhook_persists_incident_and_serves_api(
 
     store = Store.from_env(db_url)
     try:
+        with store.read() as conn:
+            receipt = conn.execute(select(deliveries)).one()
+            assert receipt.delivery_id == "del-g6-1"
+            assert receipt.body_sha256 == sha256(body).hexdigest()
         api_list = client.get(
             "/api/v1/incidents",
             headers={"Authorization": f"Bearer {api_token}"},
@@ -90,8 +96,8 @@ def test_g6_signed_webhook_persists_incident_and_serves_api(
         store.engine.dispose()
 
 
-def test_collect_survives_unreachable_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://bad:bad@127.0.0.1:1/bad?connect_timeout=1")
+def test_collect_survives_unreachable_database(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/missing-directory/test.db")
     sample_log = (
         "2026-12-18T12:00:00Z ##[section]Run pytest\n"
         "FAILED tests/test_allocation.py::test_exact - AssertionError: can_allocate(12, 12) returned False\n"
@@ -102,7 +108,9 @@ def test_collect_survives_unreachable_database(monkeypatch: pytest.MonkeyPatch) 
         "archive_raw_log",
         lambda inc_id, raw: f"s3://test-bucket/logs/{inc_id}.txt",
     )
-    run = ingestion_main.FailedRun("1001", "555", 1, "org/blanket-drive", "b" * 40)
+    run = ingestion_main.FailedRun(
+        "1001", "555", 1, "org/blanket-drive", "b" * 40, "del-unreachable", sha256(b"test").hexdigest(),
+    )
     ingestion_main.collect(run)
 
 

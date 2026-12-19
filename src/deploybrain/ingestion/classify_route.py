@@ -5,6 +5,7 @@ saw and how sure it was.
 """
 
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import joblib
@@ -19,18 +20,22 @@ MODEL_VERSION = "lgbm-tfidf-v1"
 THRESHOLD = 0.75
 
 ROOT = Path(__file__).resolve().parents[3]
+PILOT_MODEL = ROOT / "ml" / "classifier.joblib"
 
 
 def _model_path() -> Path:
     configured = os.getenv("CLASSIFIER_PATH")
     if not configured:
-        return ROOT / "ml" / "classifier.joblib"
+        return PILOT_MODEL
     path = Path(configured)
     return path if path.is_absolute() else ROOT / path
 
 
-_clf = joblib.load(_model_path())
-_CLASSES = list(_clf.classes_)
+@lru_cache(maxsize=2)
+def _model(path: Path):
+    # Load only the selected local artifact. Offline workers never consult
+    # CLASSIFIER_PATH, including at module import.
+    return joblib.load(path)
 
 # The ten classes the model was trained on, against the six the worker
 # documents. Anything without a documented counterpart is reported as "other",
@@ -51,7 +56,7 @@ LABEL_MAP = {
 ELIGIBLE = frozenset({"test_failure", "compilation_error"})
 
 
-def classify(window_text: str) -> tuple[str, float | None]:
+def classify(window_text: str, *, model_path: Path | None = None) -> tuple[str, float | None]:
     """One category and its probability. No marker found means no opinion.
 
     The argument is extract_error_window output, never a raw log: the model
@@ -59,12 +64,13 @@ def classify(window_text: str) -> tuple[str, float | None]:
     """
     if not window_text or not window_text.strip():
         return ("other", None)
-    proba = _clf.predict_proba([window_text])[0]
+    clf = _model(model_path or _model_path())
+    proba = clf.predict_proba([window_text])[0]
     best = int(proba.argmax())
-    return (LABEL_MAP.get(_CLASSES[best], "other"), float(proba[best]))
+    return (LABEL_MAP.get(clf.classes_[best], "other"), float(proba[best]))
 
 
-def build_route(log: CleanedLog, window: str) -> Route:
+def build_route(log: CleanedLog, window: str, *, model_path: Path | None = None) -> Route:
     """The routing decision for one incident.
 
     `window` is extract_error_window's own output, not `log.text`: the worker's
@@ -76,7 +82,9 @@ def build_route(log: CleanedLog, window: str) -> Route:
     right answer for a failure classified correctly but outside the two
     categories the agent may attempt.
     """
-    category, confidence = classify(window)
+    category, confidence = (
+        classify(window) if model_path is None else classify(window, model_path=model_path)
+    )
     if category in ELIGIBLE and confidence is not None and confidence >= THRESHOLD:
         eligible, reason = True, None
     elif confidence is None:
