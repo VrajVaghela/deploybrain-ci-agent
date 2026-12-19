@@ -27,7 +27,7 @@ class ProviderError(Exception):
     """Do not expose SDK errors, metadata or service messages to the worker."""
 
 
-def _check_client(client: ConverseClient, region: str, remaining: float) -> None:
+def check_client(client: ConverseClient, region: str, remaining: float) -> None:
     config = client.meta.config
     attempts = config.retries.get("total_max_attempts")
     if client.meta.region_name != region or type(attempts) is not int or attempts != 1:
@@ -105,7 +105,7 @@ class BedrockProvider:
         left = prompt.seconds_left - max(wall, elapsed)
         if wall < 0 or not math.isfinite(elapsed) or elapsed < 0 or not 0 < left <= 45:
             raise BudgetExhausted
-        _check_client(client, self.region, left)
+        check_client(client, self.region, left)
         self.meter.reserve(ordinal, bound)
         sent = received = None
         try:
