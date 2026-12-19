@@ -2,6 +2,8 @@
 
 import json
 import socket
+import sqlite3
+from contextlib import closing
 from copy import deepcopy
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -125,6 +127,30 @@ def test_sdk_probe(stub):
     assert result["requests"] == 2 and result["estimated_nanos"] == 2 * PRICE
 
 
+def test_cli_qualification_to_preview_with_one_private_ledger(stub, monkeypatch, capsys):
+    monkeypatch.setenv("DEPLOYBRAIN_BEDROCK_RUN_NANOS", "3000000")
+    monkeypatch.setenv("DEPLOYBRAIN_BEDROCK_DAY_NANOS", str(2 * PRICE + nova.HOLDS["investigate"]))
+    monkeypatch.setattr(runner, "SystemClock", lambda: Clock(NOW))
+    monkeypatch.setattr(runner, "bounded", lambda action, clock, deadline, case:
+                        pilot.execute(action, stub, clock, deadline, case))
+    with Stubber(stub.sdk) as aws:
+        for reply in (PROBE, response(), DIFF, FILE, FIX):
+            aws.add_response("converse", reply)
+        assert main(["qualify", "--authorize-live"]) == 0
+        qualified = json.loads(capsys.readouterr().out)
+        assert main(["investigate", "--authorize-live"]) == 0
+        preview = json.loads(capsys.readouterr().out)
+        aws.assert_no_pending_responses()
+        assert main(["investigate", "--authorize-live"]) == 1
+        assert "budget_exhausted" in capsys.readouterr().out
+    with closing(sqlite3.connect(runner.ledger_path())) as db:
+        rows = db.execute("SELECT state, debit, report FROM runs ORDER BY rowid").fetchall()
+    assert [(s, d) for s, d, _ in rows] == [("qualified", 2 * PRICE), ("preview_ready", 3 * PRICE)]
+    assert [json.loads(r) for _, _, r in rows] == [qualified, preview]
+    assert "canary" not in repr(rows) and "PILOT123456" not in repr(rows)
+    assert "new_content" not in repr(rows) and "toolUseId" not in repr(rows)
+
+
 def test_sdk_denial_has_no_retry_or_error_text(stub):
     with Stubber(stub.sdk) as aws:
         aws.add_client_error("converse", "AccessDeniedException", "canary", 403)
@@ -171,7 +197,7 @@ def test_only_pinned_data_and_nova_schemas_leave_worker(monkeypatch):
             assert set(tool["toolSpec"]["inputSchema"]["json"]) == {"type", "properties", "required"}
     assert "return requested" not in repr(bodies[0])
     assert bodies[2]["messages"][-1]["content"][0]["toolResult"]["content"][0]["text"] == SOURCE["file_text"]
-    assert SOURCE["parent_text"] not in json.dumps(bodies)
+    assert json.dumps(SOURCE["parent_text"]) not in json.dumps(bodies)
 
 
 def test_unread_and_bad_args_fail_closed(monkeypatch):
