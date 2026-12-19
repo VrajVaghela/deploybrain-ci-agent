@@ -61,6 +61,13 @@ def test_the_archive_declares_its_encoding(s3):
     assert fake.puts[0]["Body"] == "héllo".encode("utf-8")
 
 
+def test_every_archived_log_asks_for_encryption(s3):
+    # A raw attempt log must not land unencrypted because a bucket default changed.
+    fake = s3()
+    archive_raw_log("123:456:1", "boom")
+    assert fake.puts[0]["ServerSideEncryption"] == "AES256"
+
+
 def test_localstack_is_used_only_when_configured(monkeypatch):
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://localhost:4566")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")

@@ -9,7 +9,10 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 
+from deploybrain.contracts import Handoff
+
 from .github_logs import fetch_run_log
+from .investigation import investigate_incident
 from .storage import archive_raw_log
 from .webhook import FailedRun, collect as collect_log, failed_run, signature_ok, webhook_router
 
@@ -58,8 +61,71 @@ class Deliveries:
 deliveries = Deliveries()
 
 
+def _ledger():
+    """A ledger for this incident, or None when unconfigured or unreachable."""
+    if not os.environ.get("DATABASE_URL"):
+        return None
+    try:
+        from deploybrain.observability.schema import create_schema
+        from deploybrain.observability.store import Store
+
+        store = Store.from_env()
+        create_schema(store.engine)
+        return store
+    except Exception as error:
+        logger.error("ledger unavailable: %s", type(error).__name__)
+        return None
+
+
+def _opened(store, run: FailedRun, log, s3_key: str | None, raw: str) -> bool:
+    """Record the delivery and open the incident. False means do no further work."""
+    try:
+        from deploybrain.observability.wiring import observe_delivery
+
+        _, status = observe_delivery(store, run.delivery_id, run.body_sha256, log, s3_key, raw)
+        return status == "new"
+    except Exception as error:
+        # A ledger that cannot open the incident must not stop it being handled.
+        logger.error("ledger write failed: delivery %s", type(error).__name__)
+        return True
+
+
+def _record(store, what: str, name: str, *args) -> None:
+    """A ledger write records an incident; it never ends one."""
+    if store is None:
+        return
+    try:
+        from deploybrain.observability import wiring
+
+        getattr(wiring, name)(store, *args)
+    except Exception as error:
+        logger.error("ledger write failed: %s %s", what, type(error).__name__)
+
+
+def _outcome(log, route, store):
+    """The incident's terminal outcome. Raises nothing."""
+    events = None
+    if store is not None:
+        try:
+            from deploybrain.observability.wiring import events_for
+
+            events = events_for(store)
+        except Exception:
+            events = None
+
+    def attempted() -> None:
+        if store is not None:
+            store.transition(log.incident_id, "investigating")
+
+    try:
+        return investigate_incident(log, route, events=events, on_attempt=attempted)
+    except Exception as error:
+        logger.error("investigation failed: incident_id=%s %s", log.incident_id, type(error).__name__)
+        return Handoff("model_unavailable", log.evidence_ids)
+
+
 def collect(run: FailedRun) -> None:
-    """Retrieve the run's log and clean it, after the delivery is acknowledged."""
+    """Retrieve the run's log, clean it, route it and carry it to an outcome."""
     try:
         collection = collect_log(run, lambda item: fetch_run_log(item.repo, item.workflow_run_id))
     except httpx.HTTPError as error:
@@ -82,30 +148,34 @@ def collect(run: FailedRun) -> None:
         100 * (1 - len(log.text) / len(raw)) if raw else 0.0,
         log.failing_path, log.cleaner_version,
     )
-    # The model scores the window itself, never the worker's truncated copy.
-    route = collection.route()
-    logger.info(
-        "routed incident_id=%s category=%s confidence=%s eligible=%s reason=%s",
-        route.incident_id, route.category, route.confidence, route.eligible, route.reason,
-    )
-    if os.environ.get("DATABASE_URL") and run.delivery_id and run.body_sha256:
+    store = _ledger() if run.delivery_id and run.body_sha256 else None
+    try:
+        if store is not None and not _opened(store, run, log, s3_key, raw):
+            logger.info("incident %s already recorded", log.incident_id)
+            return
+        # The model scores the window itself, never the worker's truncated copy.
         try:
-            from deploybrain.observability.schema import create_schema
-            from deploybrain.observability.store import Store
-            from deploybrain.observability.wiring import observe_delivery, observe_route
-
-            store = Store.from_env()
-            try:
-                create_schema(store.engine)
-                _, status = observe_delivery(
-                    store, run.delivery_id, run.body_sha256, log, s3_key, raw,
-                )
-                if status == "new":
-                    observe_route(store, route)
-            finally:
-                store.engine.dispose()
+            route = collection.route()
         except Exception as error:
-            logger.error("observability write failed incident_id=%s: %s", log.incident_id, type(error).__name__)
+            # An unreadable or missing model is a handoff, not a lost incident.
+            logger.error("routing failed: incident_id=%s %s", log.incident_id, type(error).__name__)
+            _record(store, "outcome", "observe_outcome", log.incident_id,
+                    Handoff("model_unavailable", log.evidence_ids))
+            return
+        logger.info(
+            "routed incident_id=%s category=%s confidence=%s eligible=%s reason=%s",
+            route.incident_id, route.category, route.confidence, route.eligible, route.reason,
+        )
+        _record(store, "route", "observe_route", route)
+        outcome = _outcome(log, route, store)
+        logger.info(
+            "outcome incident_id=%s %s reason=%s",
+            log.incident_id, type(outcome).__name__, getattr(outcome, "reason", None),
+        )
+        _record(store, "outcome", "observe_outcome", log.incident_id, outcome)
+    finally:
+        if store is not None:
+            store.engine.dispose()
 
 
 @app.get("/health")

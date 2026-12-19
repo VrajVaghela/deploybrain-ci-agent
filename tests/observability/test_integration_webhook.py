@@ -82,7 +82,11 @@ def test_g6_signed_webhook_persists_incident_and_serves_api(
 
         detail = incident_detail(store, inc_id)
         assert detail is not None
-        assert [t.to_state for t in detail.transitions] == ["queued", "collecting", "routing"]
+        # No pilot repository is configured here, so the incident reaches a
+        # terminal handoff without the agent loop or any Bedrock call.
+        assert [t.to_state for t in detail.transitions] == [
+            "queued", "collecting", "routing", "needs_review",
+        ]
         assert detail.s3_key == f"logs/{inc_id}.txt"
         assert detail.route is not None
 
