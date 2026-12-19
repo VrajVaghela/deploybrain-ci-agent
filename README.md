@@ -10,7 +10,7 @@ Read the [shared project context](context/SHARED_CONTEXT.md) for the proposed co
 
 ## Architecture
 
-One verified delivery is the only thing that starts work. Each gate below either advances the incident or ends it with a reason, and every check that costs nothing runs before the one that costs money.
+In the webhook service, a verified delivery starts the investigation workflow. The service checks eligibility and pilot scope before it can request inference. The standalone C7 pilot runs separately on synthetic inputs.
 
 ```mermaid
 flowchart TB
@@ -92,7 +92,7 @@ The [worker](src/deploybrain/offline/worker.py) checks the repository, run, atte
 
 The `offline` namespace ignores environment pricing, CloudWatch and the live database URL. A SQLite transaction commits the supplied delivery ID, exact body digest, incident, route, safe steps, outcome and telemetry together. A conflicting reuse returns 409. Different deliveries of one attempt share the result. A failed database write rolls back for redelivery. The [integration tests](tests/offline/test_worker.py) cover races, restart, faults and bounded provider retries.
 
-This synchronous transaction is specific to local fixtures. The normal ingestion service still stops at routing. Live attempt-specific log retrieval, durable job leases, independent CI and live provider qualification remain open. There is no publication path in this worker.
+This synchronous transaction is specific to local fixtures. The normal ingestion service can now hand off a routed incident or investigate it when the repository, evidence, model and budget meet its requirements. Live attempt-specific log retrieval, durable job leases, independent CI and live provider qualification remain open. There is no publication path in this worker.
 
 ## Run the synthetic Bedrock pilot
 
@@ -147,7 +147,7 @@ The worker supplies a fresh provider for each session with the same scope, clock
 - Allocate a [meter](src/deploybrain/agent/meter.py) from the remaining incident and daily allowances. Supply dated uncached rates in billionths of a US dollar per token. Reserve up to 12,000 input and 3,000 output tokens per call within 48,000 input and 6,000 output per incident. Missing or unsupported usage keeps the full reservation and leaves estimated cost unknown. A local denial can consume a guard ordinal before dispatch. Count actual attempts from `meter.measurements`, which also includes late responses.
 - An outage, timeout or service denial produces `provider_unavailable`. Local limit failures produce `budget_exhausted`. Malformed or truncated tool output produces `tool_denied`. A clean end without a proposal produces `no_proposal`. Only a proposal enters candidate review, where an unread target produces `policy_rejected`.
 
-The adapter has no default client. Only the [standalone pilot](#run-the-synthetic-bedrock-pilot) supplies a live client after explicit authorization. Synthetic results establish no model quality, latency or AWS charges.
+The adapter has no default client. The [standalone pilot](#run-the-synthetic-bedrock-pilot) requires explicit authorization and a local spending reservation. The [webhook service](src/deploybrain/ingestion/investigation.py) has a separate client and per-incident allowance. C7 qualification and daily spending limits do not apply to webhook traffic. Keep the webhook model configuration unset during standalone testing. Synthetic results establish no model quality, latency or AWS charges.
 
 ### Candidate review
 
