@@ -92,3 +92,43 @@ A policy check can establish that a change is small and grounded. Independent te
 | D | Observability, replay and delivery | An ordered incident timeline and a clear handoff |
 
 Use focused branches and include tests, observed results and limitations in each pull request. Coordinate shared contract changes with the affected tracks. Keep credentials, raw logs and private planning materials out of Git.
+
+## Track D · Observability, Replay and Delivery
+
+Track D adds a SQLAlchemy Core ledger (`src/deploybrain/observability/`), a fail-closed `LedgerEvents` sink, a token-protected read-only FastAPI router (`/api/v1/*`), a five-page Streamlit dashboard (`dashboard/`), CloudWatch metric publishing, deterministic offline bundle replay, and S3 recorded-input re-analysis.
+
+```mermaid
+flowchart LR
+  GH["GitHub Webhook + Logs (Track A)"] --> S3["S3 Archive (Track A)"]
+  GH --> CL["Classifier + Route (Track B)"]
+  CL --> AG["Bounded Bedrock Agent + V1-V9 (Track C)"]
+  AG -->|emit_step / Validation / Handoff| DB["SQLite/PostgreSQL Ledger + Replay (Track D)"]
+  DB --> API["GET /api/v1/* + Streamlit Dashboard (Track D)"]
+  DB -->|off-path| CW["CloudWatch Metrics (Track D)"]
+```
+
+### Run locally
+
+```powershell
+# Initialize the SQLite ledger and seed 4 scripted pilot outcomes (namespace: replay)
+python -m deploybrain.observability.store --init --seed-demo
+
+# Launch the Streamlit dashboard
+streamlit run dashboard/app.py
+
+# Replay a sealed offline bundle (no network or AWS credentials required)
+python -m deploybrain.observability.replay pilot-preview
+
+# Print deterministic Markdown results from the ledger
+python -m deploybrain.observability.report
+```
+
+### Measured Track D budgets (SQLite WAL, offline)
+
+- `LedgerEvents.emit_step` (`n = 500` across 5 incidents): `p95 = 1.47 ms` (budget `≤ 10 ms`), `p99 = 1.64 ms` (budget `≤ 25 ms`).
+- `events_after(id, cursor=9990)` over `10,000` events (`n = 25`): `p95 = 0.37 ms` (budget `≤ 20 ms`).
+- `list_incidents(limit=200)` over `1,000` rows: `3.98 ms` (budget `≤ 100 ms`).
+- `AppTest` render of `1_Incidents.py` with `500` rows: `0.325 s` (budget `≤ 1.500 s`).
+- Offline `pilot-preview` bundle replay: `0.043 s` (budget `≤ 5.000 s`); `3/3` identical event, check, and outcome sequences.
+- Track D ledger overhead vs. `MemoryEvents` (`5` runs): `15.94 ms` per incident (`0.027%` of 60 s).
+- See [Track D results](docs/track-d/results.md), [write-up draft](docs/track-d/writeup-draft.md), and [demo video script](docs/track-d/video-script.md).
