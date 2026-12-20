@@ -12,10 +12,11 @@ if _DASH_DIR not in sys.path:
 
 from streamlit.errors import StreamlitPageNotFoundError
 
-from components import badge_list, format_ist, get_store  # noqa: E402
+from components import badge_list, format_ist, get_store, sidebar_status  # noqa: E402
 from deploybrain.observability.projections import triage_queue  # noqa: E402
 
 st.set_page_config(page_title="Triage · DeployBrain", layout="wide")
+sidebar_status()
 st.title("Human triage queue")
 st.text("Incidents where DeployBrain stopped and handed off to a maintainer or coordinator.")
 

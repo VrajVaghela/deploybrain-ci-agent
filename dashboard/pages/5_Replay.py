@@ -10,10 +10,11 @@ _DASH_DIR = str(Path(__file__).resolve().parents[1])
 if _DASH_DIR not in sys.path:
     sys.path.insert(0, _DASH_DIR)
 
-from components import get_store  # noqa: E402
+from components import get_store, sidebar_status  # noqa: E402
 from deploybrain.observability.replay import ArchiveNotFound, list_bundles, load, reanalyze, replay  # noqa: E402
 
 st.set_page_config(page_title="Replay · DeployBrain", layout="wide")
+sidebar_status()
 st.title("Replay")
 st.info("REPLAY · scripted · simulated clock — offline bundles never contact GitHub, Bedrock, or writers.")
 

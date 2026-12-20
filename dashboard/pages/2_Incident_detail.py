@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 _DASH_DIR = str(Path(__file__).resolve().parents[1])
@@ -18,6 +19,7 @@ from components import (  # noqa: E402
     format_ist,
     format_utc,
     get_store,
+    sidebar_status,
     state_chip,
     trace_rows,
 )
@@ -28,6 +30,7 @@ from deploybrain.observability.projections import (  # noqa: E402
 )
 
 st.set_page_config(page_title="Incident detail · DeployBrain", layout="wide")
+sidebar_status()
 st.title("Incident detail")
 
 store = get_store()
@@ -49,6 +52,17 @@ if detail is None:
 ci_status = detail.validation.ci if detail.validation is not None else "unknown"
 state_chip(detail.state, detail.reason)
 badges(detail.labels, namespace=detail.namespace, ci=ci_status)
+
+# Where the incident got to. Stage names are the lifecycle's own vocabulary,
+# never anything a log or a model supplied.
+LIFECYCLE = ("queued", "collecting", "routing", "investigating", "validating")
+TERMINAL = ("preview_ready", "draft_opened", "needs_review")
+reached = {t.to_state for t in detail.transitions}
+stages_done = sum(1 for stage in LIFECYCLE if stage in reached)
+if detail.state in TERMINAL:
+    st.progress(1.0, text=f"Stopped at {detail.state} after {stages_done} of 5 stages")
+else:
+    st.progress(stages_done / len(LIFECYCLE), text=f"In progress at {detail.state}")
 
 # Header metadata (all untrusted strings rendered with st.text)
 h1, h2 = st.columns(2)
@@ -115,3 +129,24 @@ else:
         st.code(detail.validation.safe_diff, language="diff")
     else:
         st.text("Diff withheld (not a preview).")
+
+st.subheader("Lifecycle timeline")
+if not detail.transitions:
+    st.text("No transitions recorded.")
+else:
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Seq": t.seq,
+                    "From": t.from_state or "—",
+                    "To": t.to_state,
+                    "Reason": t.reason or "—",
+                    "At (IST)": format_ist(t.at),
+                }
+                for t in detail.transitions
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )

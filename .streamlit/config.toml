@@ -1,0 +1,16 @@
+# Dark surfaces so the dashboard reads well on a projector and in a screen
+# recording. The two surfaces match the ones the chart palette was validated
+# against: page plane #0b0b0b, raised surface #191919.
+[theme]
+base = "dark"
+primaryColor = "#338ced"
+backgroundColor = "#0b0b0b"
+secondaryBackgroundColor = "#191919"
+textColor = "#efefef"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

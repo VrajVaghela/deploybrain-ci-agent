@@ -15,6 +15,18 @@ IST = timezone(timedelta(hours=5, minutes=30), name="IST")
 MAX_TRACE_EVENTS = 500
 EMPTY_STATE = "No incidents yet. Run a replay from the Replay page."
 
+# Categorical slots 1-3, stepped for the dark surface and validated against it
+# for lightness, chroma, CVD separation and contrast. Assign in this order and
+# never cycle: a fourth series folds into "other" instead.
+SERIES_1 = "#338ced"  # blue
+SERIES_2 = "#e76624"  # orange
+SERIES_3 = "#00a888"  # aqua
+
+# Reserved for state, never for a series.
+STATUS_GOOD = "#0aac23"
+STATUS_WARNING = "#fbb315"
+STATUS_CRITICAL = "#dc3c3d"
+
 
 @st.cache_resource
 def _cached_store(database_url: str) -> Store:
@@ -27,6 +39,40 @@ def get_store() -> Store:
     """Return the cached Store keyed by DATABASE_URL."""
     url = os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
     return _cached_store(url)
+
+
+def _ledger_kind() -> str:
+    """Name the backend without ever revealing the URL, which carries a password."""
+    url = os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
+    scheme = url.split("://", 1)[0].split("+", 1)[0]
+    return {"sqlite": "SQLite (file)", "postgresql": "PostgreSQL"}.get(scheme, scheme or "unknown")
+
+
+def sidebar_status() -> None:
+    """What this instance is actually wired to, so a demo can be narrated honestly.
+
+    Reads configuration only. Never prints a connection string, token or secret.
+    """
+    with st.sidebar:
+        st.subheader("Environment")
+        st.text(f"Ledger: {_ledger_kind()}")
+        region = os.environ.get("AWS_REGION", "us-east-1")
+        st.text(f"Region: {region}")
+        st.text(
+            "CloudWatch: " + ("publishing" if os.environ.get("CLOUDWATCH_ENABLED") == "1" else "off")
+        )
+        st.text(
+            "Live model: "
+            + ("configured" if os.environ.get("BEDROCK_MODEL_ID", "").strip() else "not configured")
+        )
+        st.text(
+            "Pilot repository: "
+            + ("configured" if os.environ.get("PILOT_REPO", "").strip() else "not configured")
+        )
+        st.caption(
+            "Rows tagged replay ran on sealed scripted input with a simulated clock. "
+            "Anything not tagged came from a signed delivery."
+        )
 
 
 def format_ist(dt: datetime | None) -> str:

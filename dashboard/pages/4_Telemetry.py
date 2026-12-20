@@ -11,11 +11,14 @@ _DASH_DIR = str(Path(__file__).resolve().parents[1])
 if _DASH_DIR not in sys.path:
     sys.path.insert(0, _DASH_DIR)
 
-from components import format_cost, format_ist, format_ms, get_store  # noqa: E402
+from components import (  # noqa: E402
+    SERIES_1, SERIES_2, format_cost, format_ist, format_ms, get_store, sidebar_status,
+)
 from deploybrain.observability.projections import telemetry_summary  # noqa: E402
 from deploybrain.observability.telemetry import cloudwatch_console_url  # noqa: E402
 
 st.set_page_config(page_title="Telemetry · DeployBrain", layout="wide")
+sidebar_status()
 st.title("Telemetry")
 
 store = get_store()
@@ -36,16 +39,25 @@ c4.metric("Mean cost", cost_label)
 st.text(f"Total cost: {format_cost(summary.total_cost_nanos)}  |  Unknown cost incidents: {summary.unknown_cost_count} of {summary.n}")
 st.text(f"Mean tokens: {summary.mean_input_tokens} in / {summary.mean_output_tokens} out")
 
-st.subheader("Stage latency (ms)")
+st.subheader("Stage latency")
+st.caption("Milliseconds per lifecycle stage. Two series, so both are named in the legend.")
 if summary.stage_p50_ms:
     chart_df = pd.DataFrame(
         {
-            "p50_ms": {k: float(v) for k, v in summary.stage_p50_ms.items() if not isinstance(v, str)},
-            "p95_ms": {k: float(v) for k, v in summary.stage_p95_ms.items() if not isinstance(v, str)},
+            "p50": {k: float(v) for k, v in summary.stage_p50_ms.items() if not isinstance(v, str)},
+            "p95": {k: float(v) for k, v in summary.stage_p95_ms.items() if not isinstance(v, str)},
         }
     )
     if not chart_df.empty:
-        st.bar_chart(chart_df)
+        # Categorical slots 1 and 2, in order. One y-axis: both series are
+        # milliseconds, so they belong on the same scale.
+        st.bar_chart(
+            chart_df, color=[SERIES_1, SERIES_2], stack=False, height=300,
+            x_label="Stage", y_label="Milliseconds",
+        )
+        st.dataframe(
+            chart_df.rename_axis("Stage").reset_index(), hide_index=True, width="stretch",
+        )
     else:
         st.text("Stage latency data unavailable.")
 else:

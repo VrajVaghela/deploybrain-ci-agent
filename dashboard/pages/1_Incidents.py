@@ -17,11 +17,13 @@ from components import (  # noqa: E402
     format_ist,
     format_ms,
     get_store,
+    sidebar_status,
 )
 from deploybrain.observability.projections import list_incidents  # noqa: E402
 from deploybrain.observability.states import ALL_STATES  # noqa: E402
 
 st.set_page_config(page_title="Incidents · DeployBrain", layout="wide")
+sidebar_status()
 st.title("Incidents")
 
 store = get_store()
@@ -59,5 +61,14 @@ else:
                 "Received (IST)": format_ist(row.received_at),
             }
         )
+    eligible = sum(1 for r in rows if r.category in ("test_failure", "compilation_error"))
+    handed_off = sum(1 for r in rows if r.state == "needs_review")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Shown", len(rows), help="Matching the filters above, newest first.")
+    m2.metric(
+        "Agent-eligible class", eligible,
+        help="Classified test_failure or compilation_error, the only two the agent may attempt.",
+    )
+    m3.metric("Handed to a person", handed_off)
     st.dataframe(pd.DataFrame(data), hide_index=True, width="stretch")
     st.text(f"Showing {len(rows)} incident(s), newest first.")
